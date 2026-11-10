@@ -52,6 +52,10 @@ export default function HomePage() {
             Story foundation, character arcs, synopsis validation, and production-ready structure all
             stay connected for the writer and collaborators.
           </p>
+          <div className="actions-row" style={{ marginTop: '18px' }}>
+            <a href="/dashboard">Open dashboard</a>
+            <a href="/projects/new">Create project</a>
+          </div>
         </div>
       </section>
     </main>

@@ -1,8 +1,8 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, Integer, String, Text, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
 
@@ -26,12 +26,41 @@ class Project(Base):
         default=ProductionType.FEATURE_FILM,
     )
     genre: Mapped[str] = mapped_column(String(100), nullable=False, default="Drama")
+    subgenre: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    expected_duration: Mapped[str | None] = mapped_column(String(80), nullable=True)
     language: Mapped[str] = mapped_column(String(100), nullable=False, default="English")
+    setting: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    historical_period: Mapped[str | None] = mapped_column(String(120), nullable=True)
     target_audience: Mapped[str | None] = mapped_column(String(120), nullable=True)
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="story-development")
+    logline: Mapped[str | None] = mapped_column(Text, nullable=True)
+    premise: Mapped[str | None] = mapped_column(Text, nullable=True)
+    theme: Mapped[str | None] = mapped_column(Text, nullable=True)
+    synopsis: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now(),
     )
+
+    characters: Mapped[list["Character"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+
+
+class Character(Base):
+    __tablename__ = "characters"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    project_id: Mapped[int] = mapped_column(Integer, ForeignKey("projects.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    age: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    role: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    background: Mapped[str | None] = mapped_column(Text, nullable=True)
+    goal: Mapped[str | None] = mapped_column(Text, nullable=True)
+    internal_need: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fear: Mapped[str | None] = mapped_column(Text, nullable=True)
+    weakness: Mapped[str | None] = mapped_column(Text, nullable=True)
+    arc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    project: Mapped[Project] = relationship(back_populates="characters")

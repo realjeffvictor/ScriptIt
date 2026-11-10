@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import router as api_router
 from app.database.base import Base
 from app.database.connection import engine
+from app.models.project import Character, Project
 
 Base.metadata.create_all(bind=engine)
 
