@@ -27,4 +27,10 @@ npm run dev -- --hostname 0.0.0.0 --port 3000
 ## API
 
 - Health check: `GET /api/v1/health`
-- Projects: `GET /api/v1/projects`, `POST /api/v1/projects`, `GET /api/v1/projects/{id}`
+- Projects: `GET /api/v1/projects`, `POST /api/v1/projects`, `GET/PATCH/DELETE /api/v1/projects/{id}`
+- Story fields are saved on the project with `PATCH /api/v1/projects/{id}`.
+- Characters: `GET/POST /api/v1/projects/{id}/characters` and `PATCH/DELETE /api/v1/projects/{id}/characters/{character_id}`
+
+The frontend defaults to `http://127.0.0.1:8000` for the API. Set `NEXT_PUBLIC_API_URL` if the backend is hosted elsewhere. The SQLite database is created in the backend working directory; existing SQLite project tables receive missing story columns at startup without dropping existing data.
+
+The project form, project list/dashboard, story foundation, and character workspace use the API and persist edits. Screenplay drafting, production breakdowns, shot lists, and storyboards are not yet backed by persistent models.

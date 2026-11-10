@@ -29,6 +29,42 @@ const genres = [
   'Western',
 ];
 
+const subgenresByGenre: Record<string, string[]> = {
+  Action: ['Adventure action', 'Disaster', 'Martial arts', 'Military', 'Spy', 'Superhero'],
+  Adventure: ['Quest', 'Survival', 'Swashbuckler', 'Travel'],
+  Animation: ['Anime', 'Stop-motion', 'Family animation', 'Adult animation'],
+  Biography: ['Autobiographical', 'Historical biography', 'Music biography', 'Political biography'],
+  Comedy: ['Black comedy', 'Buddy comedy', 'Dark comedy', 'Romantic comedy', 'Satire', 'Slapstick'],
+  Crime: ['Detective', 'Gangster', 'Heist', 'Legal crime', 'Police procedural'],
+  Documentary: ['Biographical', 'Concert', 'Historical', 'Nature', 'Social issue', 'True crime'],
+  Drama: ['Coming-of-age', 'Family drama', 'Historical drama', 'Legal drama', 'Melodrama', 'Medical drama'],
+  Family: ['Coming-of-age', 'Family adventure', 'Family comedy', 'Holiday'],
+  Fantasy: ['Dark fantasy', 'Epic fantasy', 'Fairy tale', 'Magical realism', 'Mythic'],
+  Historical: ['Historical adventure', 'Historical drama', 'Period romance', 'War period'],
+  Horror: ['Body horror', 'Found footage', 'Gothic', 'Monster', 'Psychological horror', 'Supernatural', 'Slasher'],
+  Musical: ['Backstage musical', 'Jukebox musical', 'Musical drama'],
+  Mystery: ['Cozy mystery', 'Detective mystery', 'Locked-room', 'Whodunit'],
+  Political: ['Political drama', 'Political satire', 'Political thriller'],
+  Romance: ['Historical romance', 'Romantic comedy', 'Romantic drama', 'Romantic fantasy'],
+  'Science Fiction': ['Cyberpunk', 'Dystopian', 'First contact', 'Space opera', 'Time travel'],
+  'Social Realism': ['Community drama', 'Docudrama', 'Political realism', 'Working-class drama'],
+  Thriller: ['Conspiracy thriller', 'Crime thriller', 'Legal thriller', 'Psychological thriller', 'Suspense'],
+  War: ['Anti-war', 'Combat', 'Home-front drama', 'Prisoner of war'],
+  Western: ['Contemporary western', 'Revisionist western', 'Spaghetti western'],
+};
+
+const customGenreSubgenres = ['Coming-of-age', 'Family saga', 'Political', 'Satire', 'Survival'];
+
+const targetAudiences = [
+  'Children (12 and under)',
+  'Teens (13–17)',
+  'Young adults (18–24)',
+  'Adults (25+)',
+  'Family / all ages',
+  'General audience',
+  'Mature audiences (18+)',
+];
+
 const durations: Record<ProductionType, string[]> = {
   'feature-film': ['70 minutes', '90 minutes', '100 minutes', '110 minutes', '120 minutes', '180 minutes'],
   'television-series': ['15 minutes', '30 minutes', '45 minutes', '60 minutes'],
@@ -57,13 +93,18 @@ const initialProject: ProjectInput = {
 export default function NewProjectPage() {
   const router = useRouter();
   const [project, setProject] = useState<ProjectInput>(initialProject);
-  const [customGenre, setCustomGenre] = useState('');
+  const [customGenre, setCustomGenre] = useState<string | null>(null);
+  const [customSubgenre, setCustomSubgenre] = useState<string | null>(null);
+  const [customAudience, setCustomAudience] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
 
   function update<K extends keyof ProjectInput>(key: K, value: ProjectInput[K]) {
     setProject((current) => ({ ...current, [key]: value }));
   }
+  const durationOptions = durations[project.production_type];
+  const isPresetDuration = durationOptions.includes(project.expected_duration ?? '');
+  const subgenreOptions = subgenresByGenre[customGenre === null ? project.genre : ''] ?? customGenreSubgenres;
 
   async function submitProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -72,7 +113,9 @@ export default function NewProjectPage() {
     try {
       const savedProject = await api.createProject({
         ...project,
-        genre: customGenre.trim() || project.genre,
+        genre: customGenre?.trim() || project.genre,
+        subgenre: customSubgenre?.trim() || project.subgenre,
+        target_audience: customAudience?.trim() || project.target_audience,
       });
       router.push(`/projects/${savedProject.id}/story`);
     } catch (requestError) {
@@ -130,13 +173,15 @@ export default function NewProjectPage() {
             <label>
               Genre
               <select
-                value={customGenre ? 'custom' : project.genre}
+                value={customGenre !== null ? 'custom' : project.genre}
                 onChange={(event) => {
                   if (event.target.value === 'custom') {
-                    setCustomGenre(' ');
-                  } else {
                     setCustomGenre('');
+                  } else {
+                    setCustomGenre(null);
                     update('genre', event.target.value);
+                    setCustomSubgenre(null);
+                    update('subgenre', '');
                   }
                 }}
               >
@@ -145,12 +190,12 @@ export default function NewProjectPage() {
               </select>
             </label>
           </div>
-          {customGenre !== '' && (
+          {customGenre !== null && (
             <label>
               Custom genre
               <input
                 required
-                value={customGenre.trimStart()}
+                value={customGenre}
                 onChange={(event) => setCustomGenre(event.target.value)}
               />
             </label>
@@ -159,29 +204,54 @@ export default function NewProjectPage() {
           <div className="two-col">
             <label>
               Subgenre
-              <input
-                value={project.subgenre ?? ''}
-                onChange={(event) => update('subgenre', event.target.value)}
-              />
+              <select
+                value={customSubgenre !== null ? 'custom' : project.subgenre || ''}
+                onChange={(event) => {
+                  if (event.target.value === 'custom') {
+                    setCustomSubgenre('');
+                    update('subgenre', '');
+                  } else {
+                    setCustomSubgenre(null);
+                    update('subgenre', event.target.value);
+                  }
+                }}
+              >
+                <option value="">Select a subgenre</option>
+                {subgenreOptions.map((subgenre) => (
+                  <option key={subgenre} value={subgenre}>{subgenre}</option>
+                ))}
+                <option value="custom">Custom subgenre</option>
+              </select>
             </label>
             <label>
               Expected duration
               <select
-                value={project.expected_duration ?? ''}
-                onChange={(event) => update('expected_duration', event.target.value)}
+                value={isPresetDuration ? project.expected_duration ?? '' : 'custom'}
+                onChange={(event) => update('expected_duration', event.target.value === 'custom' ? '' : event.target.value)}
               >
-                {durations[project.production_type].map((duration) => (
+                {durationOptions.map((duration) => (
                   <option key={duration}>{duration}</option>
                 ))}
                 <option value="custom">Custom duration</option>
               </select>
             </label>
           </div>
-          {project.expected_duration === 'custom' && (
+          {customSubgenre !== null && (
+            <label>
+              Custom subgenre
+              <input
+                required
+                value={customSubgenre}
+                onChange={(event) => setCustomSubgenre(event.target.value)}
+              />
+            </label>
+          )}
+          {!isPresetDuration && (
             <label>
               Custom duration
               <input
                 required
+                value={project.expected_duration ?? ''}
                 placeholder="e.g. 25 minutes"
                 onChange={(event) => update('expected_duration', event.target.value)}
               />
@@ -198,12 +268,36 @@ export default function NewProjectPage() {
             </label>
             <label>
               Target audience
-              <input
-                value={project.target_audience ?? ''}
-                onChange={(event) => update('target_audience', event.target.value)}
-              />
+              <select
+                value={customAudience !== null ? 'custom' : project.target_audience || ''}
+                onChange={(event) => {
+                  if (event.target.value === 'custom') {
+                    setCustomAudience('');
+                    update('target_audience', '');
+                  } else {
+                    setCustomAudience(null);
+                    update('target_audience', event.target.value);
+                  }
+                }}
+              >
+                <option value="">Select a target audience</option>
+                {targetAudiences.map((audience) => (
+                  <option key={audience} value={audience}>{audience}</option>
+                ))}
+                <option value="custom">Other / custom</option>
+              </select>
             </label>
           </div>
+          {customAudience !== null && (
+            <label>
+              Custom target audience
+              <input
+                required
+                value={customAudience}
+                onChange={(event) => setCustomAudience(event.target.value)}
+              />
+            </label>
+          )}
           <label>
             Story setting, country, region, or community
             <input

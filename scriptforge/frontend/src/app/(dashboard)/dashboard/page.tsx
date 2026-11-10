@@ -1,24 +1,35 @@
-const stats = [
-  { label: 'Total projects', value: 24 },
-  { label: 'In development', value: 12 },
-  { label: 'Pre-production', value: 6 },
-  { label: 'Completed', value: 7 },
-];
+'use client';
 
-const projects = [
-  { title: 'The Ashen Tide', stage: 'Story development', progress: 72 },
-  { title: 'Glass Horizon', stage: 'Script draft', progress: 54 },
-  { title: 'Night Signals', stage: 'Production planning', progress: 86 },
-];
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 
-const workflow = [
-  { name: 'Story development', status: 'Active', detail: 'Logline, premise, theme, synopsis' },
-  { name: 'Characters', status: 'Needs review', detail: 'Arc, motivations, relationship map' },
-  { name: 'Screenplay', status: 'Drafting', detail: 'Act structure and scene planning' },
-  { name: 'Production', status: 'Ready', detail: 'Shot list and storyboards' },
-];
+import { api, Project } from '@/lib/api';
+
+function stageLabel(status: string) {
+  return status.replaceAll('-', ' ');
+}
 
 export default function DashboardPage() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api.listProjects()
+      .then(setProjects)
+      .catch((requestError: unknown) => {
+        setError(requestError instanceof Error ? requestError.message : 'Dashboard data could not be loaded.');
+      })
+      .finally(() => setIsLoading(false));
+  }, []);
+
+  const stats = useMemo(() => [
+    { label: 'Total projects', value: projects.length },
+    { label: 'In development', value: projects.filter((project) => project.status === 'story-development').length },
+    { label: 'Pre-production', value: projects.filter((project) => project.status === 'production-planning').length },
+    { label: 'Completed', value: projects.filter((project) => project.status === 'completed').length },
+  ], [projects]);
+
   return (
     <main className="page-shell dashboard-page">
       <header className="section-header">
@@ -26,59 +37,51 @@ export default function DashboardPage() {
           <p className="eyebrow">Dashboard</p>
           <h1>Creative overview</h1>
         </div>
-        <a href="/projects/new" className="primary-button inline-link">New project</a>
+        <Link href="/projects/new" className="primary-button inline-link">New project</Link>
       </header>
 
+      {error && <p className="form-error" role="alert">{error}</p>}
       <section className="stats-grid">
         {stats.map((item) => (
           <article key={item.label} className="stat-card">
             <span>{item.label}</span>
-            <strong>{item.value}</strong>
+            <strong>{isLoading ? '—' : item.value}</strong>
           </article>
         ))}
       </section>
 
       <section className="panel-grid">
         <div className="panel">
-          <h2>Project pipeline</h2>
-          <div className="stack-list">
-            {projects.map((project) => (
-              <article key={project.title} className="project-row">
-                <div>
-                  <strong>{project.title}</strong>
-                  <small>{project.stage}</small>
-                </div>
-                <div className="progress-wrap">
-                  <div className="progress-bar"><span style={{ width: `${project.progress}%` }} /></div>
-                  <small>{project.progress}%</small>
-                </div>
-              </article>
-            ))}
-          </div>
+          <h2>Recent projects</h2>
+          {isLoading ? <p className="muted-copy">Loading projects…</p> : projects.length === 0 ? (
+            <div className="empty-state">
+              <p>No projects yet. Create one to start developing your story.</p>
+              <Link href="/projects/new">Create a project</Link>
+            </div>
+          ) : (
+            <div className="stack-list">
+              {projects.slice(0, 5).map((project) => (
+                <article key={project.id} className="project-row">
+                  <div>
+                    <Link href={`/projects/${project.id}/story`} className="project-title-link">
+                      {project.title}
+                    </Link>
+                    <small>{stageLabel(project.status)}</small>
+                  </div>
+                  <span className="tag">{project.production_type.replaceAll('-', ' ')}</span>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="panel">
-          <h2>AI recommendations</h2>
+          <h2>Development workflow</h2>
           <ul className="check-list">
-            <li>Strengthen the antagonist’s active objective in Act II.</li>
-            <li>Clarify the protagonist’s emotional need before the midpoint.</li>
-            <li>Align historical details with the 1975 setting and regional context.</li>
+            <li>Develop the logline, premise, theme, and synopsis.</li>
+            <li>Build character goals, needs, fears, and arcs.</li>
+            <li>Move from story foundations into screenplay and production planning.</li>
           </ul>
-        </div>
-      </section>
-
-      <section className="panel">
-        <h2>Active workflow stages</h2>
-        <div className="workflow-grid">
-          {workflow.map((item) => (
-            <article key={item.name} className="workflow-card">
-              <div className="workflow-head">
-                <h3>{item.name}</h3>
-                <span className="tag">{item.status}</span>
-              </div>
-              <p>{item.detail}</p>
-            </article>
-          ))}
         </div>
       </section>
     </main>

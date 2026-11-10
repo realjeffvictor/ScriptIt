@@ -312,6 +312,88 @@ h1 {
   resize: vertical;
 }
 
+.project-form button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.form-error,
+.form-success {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 0 0 18px;
+}
+
+.form-error {
+  color: #ffc0c0;
+  background: rgba(190, 45, 70, 0.12);
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.form-success {
+  color: #b7f7d1;
+  background: rgba(34, 197, 94, 0.1);
+  border-color: rgba(74, 222, 128, 0.3);
+}
+
+.muted-copy {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.empty-state {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.empty-state h2,
+.empty-state p {
+  margin: 0;
+}
+
+.project-title-link,
+.text-link {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.project-title-link:hover,
+.text-link:hover,
+.actions-row a:hover {
+  color: var(--brand);
+}
+
+.character-form {
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.character-form h3 {
+  margin: 0;
+}
+
+.character-list {
+  margin-top: 20px;
+}
+
+.secondary-button,
+.text-button {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.danger-button {
+  color: #ffc0c0;
+}
+
 .two-col {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

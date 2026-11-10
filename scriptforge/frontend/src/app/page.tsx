@@ -1,17 +1,4 @@
-const stats = [
-  { label: 'Total projects', value: '24' },
-  { label: 'In development', value: '12' },
-  { label: 'Pre-production', value: '6' },
-  { label: 'Completed', value: '7' },
-];
-
-const workflow = [
-  'Story development',
-  'Character and world design',
-  'Screenplay drafting',
-  'Production planning',
-  'Shot list and storyboard',
-];
+import Link from 'next/link';
 
 export default function HomePage() {
   return (
@@ -21,42 +8,27 @@ export default function HomePage() {
           <p className="eyebrow">Creative workspace</p>
           <h1>ScriptForge</h1>
           <p className="subhead">
-            Build stories, shape screenplays, and prepare production from one collaborative platform.
+            Develop story foundations and characters, then take your projects toward production.
+            Your creative decisions stay yours.
           </p>
         </div>
-        <button className="primary-button">New project</button>
-      </section>
-
-      <section className="stats-grid">
-        {stats.map((item) => (
-          <article key={item.label} className="stat-card">
-            <span>{item.label}</span>
-            <strong>{item.value}</strong>
-          </article>
-        ))}
+        <Link href="/projects/new" className="primary-button inline-link">New project</Link>
       </section>
 
       <section className="panel-grid">
-        <div className="panel">
-          <h2>Development workflow</h2>
-          <ul>
-            {workflow.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="panel">
-          <h2>Project focus</h2>
-          <p>
-            Story foundation, character arcs, synopsis validation, and production-ready structure all
-            stay connected for the writer and collaborators.
-          </p>
-          <div className="actions-row" style={{ marginTop: '18px' }}>
-            <a href="/dashboard">Open dashboard</a>
-            <a href="/projects/new">Create project</a>
+        <article className="panel">
+          <h2>Continue working</h2>
+          <p>Open the dashboard to see your saved projects and development stages.</p>
+          <div className="actions-row">
+            <Link href="/dashboard">Open dashboard</Link>
+            <Link href="/projects">Browse projects</Link>
           </div>
-        </div>
+        </article>
+        <article className="panel">
+          <h2>Start with the story</h2>
+          <p>Create a project, capture its setting and intended format, then save its logline, premise, theme, synopsis, and characters.</p>
+          <Link href="/projects/new" className="text-link">Create a project</Link>
+        </article>
       </section>
     </main>
   );
