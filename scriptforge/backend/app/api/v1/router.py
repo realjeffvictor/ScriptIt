@@ -70,6 +70,18 @@ class CharacterCreate(BaseModel):
     arc: str | None = None
 
 
+class CharacterUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    age: str | None = None
+    role: str | None = None
+    background: str | None = None
+    goal: str | None = None
+    internal_need: str | None = None
+    fear: str | None = None
+    weakness: str | None = None
+    arc: str | None = None
+
+
 class CharacterRead(BaseModel):
     id: int
     project_id: int
@@ -164,8 +176,7 @@ def update_project(project_id: int, project_update: ProjectUpdate, db: DbDep):
         raise HTTPException(status_code=404, detail="Project not found")
 
     for field, value in project_update.model_dump(exclude_unset=True).items():
-        if value is not None:
-            setattr(project, field, value)
+        setattr(project, field, value)
 
     db.commit()
     db.refresh(project)
@@ -213,3 +224,42 @@ def create_character(project_id: int, character: CharacterCreate, db: DbDep):
     db.commit()
     db.refresh(db_character)
     return db_character
+
+
+@router.patch("/projects/{project_id}/characters/{character_id}", response_model=CharacterRead)
+def update_character(
+    project_id: int,
+    character_id: int,
+    character_update: CharacterUpdate,
+    db: DbDep,
+):
+    character = (
+        db.query(Character)
+        .filter(Character.project_id == project_id, Character.id == character_id)
+        .first()
+    )
+    if not character:
+        raise HTTPException(status_code=404, detail="Character not found")
+
+    for field, value in character_update.model_dump(exclude_unset=True).items():
+        setattr(character, field, value)
+
+    db.commit()
+    db.refresh(character)
+    return character
+
+
+@router.delete(
+    "/projects/{project_id}/characters/{character_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_character(project_id: int, character_id: int, db: DbDep):
+    character = (
+        db.query(Character)
+        .filter(Character.project_id == project_id, Character.id == character_id)
+        .first()
+    )
+    if not character:
+        raise HTTPException(status_code=404, detail="Character not found")
+    db.delete(character)
+    db.commit()
