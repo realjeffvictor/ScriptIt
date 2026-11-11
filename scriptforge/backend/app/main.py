@@ -1,10 +1,21 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1.router import router as api_router
+from app.api.v1.phase1 import router as api_router
+from app.core.config import settings
 from app.database.base import Base
 from app.database.connection import engine, migrate_existing_schema
-from app.models.project import Character, Project
+from app.models.phase1 import (
+    AISuggestion,
+    ActivityLog,
+    PasswordResetToken,
+    ProjectNote,
+    StoryBibleVersion,
+    StoryDevelopment,
+    StoryDocumentVersion,
+    User,
+)
+from app.models.project import Character, Project, ProductionChecklistItem, Scene
 
 Base.metadata.create_all(bind=engine)
 migrate_existing_schema()
@@ -17,12 +28,13 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[settings.FRONTEND_URL],
     allow_methods=["*"],
     allow_headers=["*"],
+    allow_credentials=True,
 )
 
-app.include_router(api_router, prefix="/api")
+app.include_router(api_router)
 
 
 @app.get("/")

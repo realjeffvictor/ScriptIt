@@ -4,11 +4,14 @@ export type ProductionType =
   | 'short-film'
   | 'documentary';
 
+export type User = { id: number; name: string; email: string };
+
 export type Project = {
   id: number;
   title: string;
   description: string | null;
   production_type: ProductionType;
+  genres: string[];
   genre: string;
   subgenre: string | null;
   expected_duration: string | null;
@@ -16,7 +19,17 @@ export type Project = {
   setting: string | null;
   historical_period: string | null;
   target_audience: string | null;
+  production_scale: string | null;
+  country: string | null;
+  region: string | null;
+  community: string | null;
+  time_period: string | null;
+  number_of_seasons: number | null;
+  episodes_per_season: number | null;
   status: string;
+  archived: boolean;
+  progress: number;
+  last_opened_at: string | null;
   logline: string | null;
   premise: string | null;
   theme: string | null;
@@ -30,7 +43,8 @@ export type Project = {
   updated_at: string;
 };
 
-export type ProjectInput = Omit<Project, 'id' | 'created_at' | 'updated_at'>;
+export type ProjectInput = Partial<Omit<Project, 'id' | 'created_at' | 'updated_at'>> &
+  Pick<Project, 'title' | 'production_type' | 'genres'>;
 
 export type Character = {
   id: number;
@@ -38,40 +52,58 @@ export type Character = {
   name: string;
   age: string | null;
   role: string | null;
+  occupation: string | null;
+  personality: string | null;
+  social_position: string | null;
   background: string | null;
   goal: string | null;
   internal_need: string | null;
   fear: string | null;
   weakness: string | null;
+  strengths: string | null;
+  motivations: string | null;
+  secrets: string | null;
+  relationships: string | null;
   arc: string | null;
+  conflict: string | null;
+  character_function: string | null;
   created_at: string;
 };
 
-export type CharacterInput = Omit<Character, 'id' | 'project_id' | 'created_at'>;
+export type CharacterInput = Partial<Omit<Character, 'id' | 'project_id' | 'created_at'>> &
+  Pick<Character, 'name'>;
 
-export type ProductionChecklistItem = {
+export type CharacterLink = {
   id: number;
   project_id: number;
-  task: string;
-  completed: boolean;
+  source_character_id: number;
+  target_character_id: number;
+  relationship: string;
   created_at: string;
 };
 
-export type Scene = {
-  id: number;
+export type StorySections = Record<string, unknown> & {
+  logline: string;
+  premise: string;
+  theme_question: string;
+  deeper_meaning: string;
+  audience_response: string;
+  synopsis?: string;
+  setting: Record<string, string>;
+};
+
+export type StoryDocument = {
   project_id: number;
-  position: number;
-  heading: string;
-  location: string | null;
-  time_of_day: string | null;
-  beat: string;
-  action: string | null;
-  characters: string | null;
-  created_at: string;
+  sections: StorySections;
+  version: number;
   updated_at: string;
+  approved_versions: Array<{
+    id: number;
+    version: number;
+    snapshot: Record<string, unknown>;
+    created_at: string;
+  }>;
 };
-
-export type SceneInput = Omit<Scene, 'id' | 'project_id' | 'position' | 'created_at' | 'updated_at'>;
 
 export type StoryContext = {
   title: string | null;
@@ -89,33 +121,36 @@ export type StoryContext = {
 };
 
 export type StoryField = 'logline' | 'premise' | 'theme' | 'synopsis';
-
-export type StoryOption = {
-  text: string;
-  why_it_fits: string;
-};
-
-export type CharacterOption = {
-  character: CharacterInput;
-  why_it_fits: string;
-};
-
+export type StoryOption = { text: string; why_it_fits: string };
+export type CharacterOption = { character: CharacterInput; why_it_fits: string };
 export type StoryFieldSuggestionInput = {
   field: StoryField;
   current_value: string;
   context: StoryContext;
 };
+export type AIStatus = { configured: boolean };
+export type Suggestion = {
+  id: number;
+  mode: string;
+  prompt: string;
+  response: string;
+  status: 'pending' | 'accepted' | 'edited' | 'dismissed';
+  target_field: string | null;
+  created_at: string;
+};
 
-const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:8000';
-const apiBaseUrl = configuredApiUrl.replace(/\/+$/, '').endsWith('/api/v1')
-  ? configuredApiUrl.replace(/\/+$/, '')
-  : `${configuredApiUrl.replace(/\/+$/, '')}/api/v1`;
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
+const trimmedApiUrl = configuredApiUrl.replace(/\/+$/, '');
+const apiBaseUrl = trimmedApiUrl.endsWith('/api/v1')
+  ? trimmedApiUrl
+  : `${trimmedApiUrl}/api/v1`;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${apiBaseUrl}${path}`, {
       ...init,
+      credentials: 'include',
       headers: {
         ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
         ...init?.headers,
@@ -137,19 +172,66 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(message);
   }
 
-  if (response.status === 204) {
-    return undefined as T;
-  }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
 export const api = {
-  listProjects: () => request<Project[]>('/projects'),
+  me: () => request<User>('/auth/me'),
+  register: (name: string, email: string, password: string) =>
+    request<User>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password }),
+    }),
+  login: (email: string, password: string) =>
+    request<User>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  updateProfile: (name: string) =>
+    request<User>('/auth/me', { method: 'PATCH', body: JSON.stringify({ name }) }),
+  requestPasswordReset: (email: string) =>
+    request<{ message: string }>('/auth/password-reset/request', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (token: string, password: string) =>
+    request<{ message: string }>('/auth/password-reset/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
+    }),
+  listProjects: (includeArchived = false) =>
+    request<Project[]>(`/projects?include_archived=${includeArchived}`),
   getProject: (id: number) => request<Project>(`/projects/${id}`),
   createProject: (project: ProjectInput) =>
     request<Project>('/projects', { method: 'POST', body: JSON.stringify(project) }),
   updateProject: (id: number, project: Partial<ProjectInput>) =>
     request<Project>(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(project) }),
+  duplicateProject: (id: number) =>
+    request<Project>(`/projects/${id}/duplicate`, { method: 'POST' }),
+  deleteProject: (id: number) => request<void>(`/projects/${id}`, { method: 'DELETE' }),
+  getStory: (id: number) => request<StoryDocument>(`/projects/${id}/story`),
+  updateStory: (id: number, sections: StorySections) =>
+    request<StoryDocument>(`/projects/${id}/story`, {
+      method: 'PATCH',
+      body: JSON.stringify({ sections }),
+    }),
+  approveStory: (id: number) =>
+    request<{ id: number; version: number; snapshot: Record<string, unknown>; created_at: string }>(
+      `/projects/${id}/story/approve`,
+      { method: 'POST' },
+    ),
+  storyVersions: (id: number) =>
+    request<Array<{
+      version: number;
+      sections: StorySections;
+      characters: Character[];
+      character_links: Array<{ source_character_id: number; target_character_id: number; relationship: string }>;
+      created_at: string;
+    }>>(
+      `/projects/${id}/story/versions`,
+    ),
   listCharacters: (projectId: number) =>
     request<Character[]>(`/projects/${projectId}/characters`),
   createCharacter: (projectId: number, character: CharacterInput) =>
@@ -157,45 +239,91 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(character),
     }),
-  updateCharacter: (projectId: number, characterId: number, character: Partial<CharacterInput>) =>
+  updateCharacter: (projectId: number, characterId: number, character: CharacterInput) =>
     request<Character>(`/projects/${projectId}/characters/${characterId}`, {
       method: 'PATCH',
       body: JSON.stringify(character),
     }),
   deleteCharacter: (projectId: number, characterId: number) =>
     request<void>(`/projects/${projectId}/characters/${characterId}`, { method: 'DELETE' }),
+  listCharacterLinks: (projectId: number) =>
+    request<CharacterLink[]>(`/projects/${projectId}/character-links`),
+  createCharacterLink: (
+    projectId: number,
+    link: Omit<CharacterLink, 'id' | 'project_id' | 'created_at'>,
+  ) =>
+    request<CharacterLink>(`/projects/${projectId}/character-links`, {
+      method: 'POST',
+      body: JSON.stringify(link),
+    }),
+  deleteCharacterLink: (projectId: number, linkId: number) =>
+    request<void>(`/projects/${projectId}/character-links/${linkId}`, { method: 'DELETE' }),
+  aiStatus: () => request<AIStatus>('/ai/status'),
+  addProjectNote: (projectId: number, note: string) =>
+    request<{ id: number; note: string; created_at: string }>(`/projects/${projectId}/notes`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    }),
+  listProjectNotes: (projectId: number) =>
+    request<Array<{ id: number; note: string; created_at: string }>>(
+      `/projects/${projectId}/notes`,
+    ),
+  chat: (projectId: number, message: string, mode: string, targetField: string | null) =>
+    fetch(`${apiBaseUrl}/projects/${projectId}/ai/chat`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, mode, target_field: targetField }),
+    }),
+  updateSuggestion: (
+    projectId: number,
+    suggestionId: number,
+    action: 'accepted' | 'edited' | 'dismissed',
+    text?: string,
+    targetField?: string | null,
+  ) =>
+    request<{
+      id: number;
+      status: string;
+      target_field: string | null;
+      story: { sections: StorySections; version: number } | null;
+    }>(
+      `/projects/${projectId}/ai/suggestions/${suggestionId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ action, text, target_field: targetField }),
+      },
+    ),
+  listSuggestions: (projectId: number) =>
+    request<Suggestion[]>(`/projects/${projectId}/ai/suggestions`),
+  // Kept for older unmounted editor modules in the repository.
   listProductionChecklist: (projectId: number) =>
-    request<ProductionChecklistItem[]>(`/projects/${projectId}/production-checklist`),
+    request<never[]>(`/projects/${projectId}/production-checklist`),
   createProductionChecklistItem: (projectId: number, task: string) =>
-    request<ProductionChecklistItem>(`/projects/${projectId}/production-checklist`, {
+    request<never>(`/projects/${projectId}/production-checklist`, {
       method: 'POST',
       body: JSON.stringify({ task }),
     }),
-  updateProductionChecklistItem: (
-    projectId: number,
-    itemId: number,
-    update: Partial<Pick<ProductionChecklistItem, 'task' | 'completed'>>,
-  ) =>
-    request<ProductionChecklistItem>(`/projects/${projectId}/production-checklist/${itemId}`, {
+  updateProductionChecklistItem: (projectId: number, itemId: number, update: object) =>
+    request<never>(`/projects/${projectId}/production-checklist/${itemId}`, {
       method: 'PATCH',
       body: JSON.stringify(update),
     }),
   deleteProductionChecklistItem: (projectId: number, itemId: number) =>
     request<void>(`/projects/${projectId}/production-checklist/${itemId}`, { method: 'DELETE' }),
-  listScenes: (projectId: number) =>
-    request<Scene[]>(`/projects/${projectId}/scenes`),
-  createScene: (projectId: number, scene: SceneInput) =>
-    request<Scene>(`/projects/${projectId}/scenes`, {
+  listScenes: (projectId: number) => request<never[]>(`/projects/${projectId}/scenes`),
+  createScene: (projectId: number, scene: object) =>
+    request<never>(`/projects/${projectId}/scenes`, {
       method: 'POST',
       body: JSON.stringify(scene),
     }),
-  updateScene: (projectId: number, sceneId: number, scene: Partial<SceneInput>) =>
-    request<Scene>(`/projects/${projectId}/scenes/${sceneId}`, {
+  updateScene: (projectId: number, sceneId: number, scene: object) =>
+    request<never>(`/projects/${projectId}/scenes/${sceneId}`, {
       method: 'PATCH',
       body: JSON.stringify(scene),
     }),
   reorderScenes: (projectId: number, sceneIds: number[]) =>
-    request<Scene[]>(`/projects/${projectId}/scenes/order`, {
+    request<never[]>(`/projects/${projectId}/scenes/order`, {
       method: 'PATCH',
       body: JSON.stringify({ scene_ids: sceneIds }),
     }),

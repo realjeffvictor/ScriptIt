@@ -1,73 +1,43 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import Link from 'next/link';
+import { FormEvent, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { api, ProductionType, ProjectInput, StoryContext, StoryField } from '@/lib/api';
-import { StoryFieldAssistant } from '@/components/ai-assistant/story-bible-assistants';
+import { api, ProductionType, ProjectInput } from '@/lib/api';
 
 const genres = [
-  'Action',
-  'Adventure',
-  'Animation',
-  'Biography',
-  'Comedy',
-  'Crime',
-  'Documentary',
-  'Drama',
-  'Family',
-  'Fantasy',
-  'Historical',
-  'Horror',
-  'Musical',
-  'Mystery',
-  'Political',
-  'Romance',
-  'Science Fiction',
-  'Social Realism',
-  'Thriller',
-  'War',
-  'Western',
+  'Action', 'Adventure', 'Comedy', 'Drama', 'Romance', 'Thriller', 'Psychological Thriller',
+  'Horror', 'Science Fiction', 'Fantasy', 'Mystery', 'Crime', 'Historical', 'War', 'Western',
+  'Musical', 'Family', 'Animation', 'Biography', 'Religious/Faith-based', 'Political', 'Social Realism',
 ];
 
-const subgenresByGenre: Record<string, string[]> = {
-  Action: ['Adventure action', 'Disaster', 'Martial arts', 'Military', 'Spy', 'Superhero'],
+const subgenres: Record<string, string[]> = {
+  Action: ['Adventure action', 'Disaster', 'Martial arts', 'Military', 'Spy'],
   Adventure: ['Quest', 'Survival', 'Swashbuckler', 'Travel'],
-  Animation: ['Anime', 'Stop-motion', 'Family animation', 'Adult animation'],
-  Biography: ['Autobiographical', 'Historical biography', 'Music biography', 'Political biography'],
-  Comedy: ['Black comedy', 'Buddy comedy', 'Dark comedy', 'Romantic comedy', 'Satire', 'Slapstick'],
-  Crime: ['Detective', 'Gangster', 'Heist', 'Legal crime', 'Police procedural'],
-  Documentary: ['Biographical', 'Concert', 'Historical', 'Nature', 'Social issue', 'True crime'],
-  Drama: ['Coming-of-age', 'Family drama', 'Historical drama', 'Legal drama', 'Melodrama', 'Medical drama'],
-  Family: ['Coming-of-age', 'Family adventure', 'Family comedy', 'Holiday'],
-  Fantasy: ['Dark fantasy', 'Epic fantasy', 'Fairy tale', 'Magical realism', 'Mythic'],
-  Historical: ['Historical adventure', 'Historical drama', 'Period romance', 'War period'],
-  Horror: ['Body horror', 'Found footage', 'Gothic', 'Monster', 'Psychological horror', 'Supernatural', 'Slasher'],
-  Musical: ['Backstage musical', 'Jukebox musical', 'Musical drama'],
-  Mystery: ['Cozy mystery', 'Detective mystery', 'Locked-room', 'Whodunit'],
-  Political: ['Political drama', 'Political satire', 'Political thriller'],
-  Romance: ['Historical romance', 'Romantic comedy', 'Romantic drama', 'Romantic fantasy'],
+  Comedy: ['Black comedy', 'Buddy comedy', 'Dark comedy', 'Romantic comedy', 'Satire'],
+  Drama: ['Coming-of-age', 'Family drama', 'Historical drama', 'Legal drama', 'Medical drama'],
+  Romance: ['Historical romance', 'Romantic comedy', 'Romantic drama'],
+  Thriller: ['Conspiracy thriller', 'Crime thriller', 'Legal thriller', 'Psychological thriller'],
+  'Psychological Thriller': ['Domestic', 'Paranoia', 'Psychological mystery'],
+  Horror: ['Body horror', 'Found footage', 'Gothic', 'Psychological horror', 'Supernatural'],
   'Science Fiction': ['Cyberpunk', 'Dystopian', 'First contact', 'Space opera', 'Time travel'],
-  'Social Realism': ['Community drama', 'Docudrama', 'Political realism', 'Working-class drama'],
-  Thriller: ['Conspiracy thriller', 'Crime thriller', 'Legal thriller', 'Psychological thriller', 'Suspense'],
-  War: ['Anti-war', 'Combat', 'Home-front drama', 'Prisoner of war'],
+  Fantasy: ['Dark fantasy', 'Epic fantasy', 'Fairy tale', 'Magical realism'],
+  Mystery: ['Cozy mystery', 'Detective mystery', 'Locked-room', 'Whodunit'],
+  Crime: ['Detective', 'Gangster', 'Heist', 'Police procedural'],
+  Historical: ['Historical adventure', 'Historical drama', 'Period romance'],
+  War: ['Anti-war', 'Combat', 'Home-front drama'],
   Western: ['Contemporary western', 'Revisionist western', 'Spaghetti western'],
+  Musical: ['Backstage musical', 'Jukebox musical', 'Musical drama'],
+  Family: ['Family adventure', 'Family comedy', 'Holiday'],
+  Animation: ['Anime', 'Stop-motion', 'Adult animation'],
+  Biography: ['Historical biography', 'Music biography', 'Political biography'],
+  Political: ['Political drama', 'Political satire', 'Political thriller'],
+  'Social Realism': ['Community drama', 'Docudrama', 'Working-class drama'],
 };
 
-const customGenreSubgenres = ['Coming-of-age', 'Family saga', 'Political', 'Satire', 'Survival'];
-
-const targetAudiences = [
-  'Children (12 and under)',
-  'Teens (13–17)',
-  'Young adults (18–24)',
-  'Adults (25+)',
-  'Family / all ages',
-  'General audience',
-  'Mature audiences (18+)',
-];
-
 const durations: Record<ProductionType, string[]> = {
-  'feature-film': ['70 minutes', '90 minutes', '100 minutes', '110 minutes', '120 minutes', '180 minutes'],
+  'feature-film': ['70 minutes', '90 minutes', '100 minutes', '110 minutes', '120 minutes', '150 minutes', '180 minutes'],
   'television-series': ['15 minutes', '30 minutes', '45 minutes', '60 minutes'],
   'short-film': ['1 minute', '5 minutes', '10 minutes', '20 minutes', '30 minutes', '40 minutes'],
   documentary: ['5 minutes', '30 minutes', '60 minutes', '90 minutes', '120 minutes', '180 minutes'],
@@ -77,304 +47,172 @@ const initialProject: ProjectInput = {
   title: '',
   description: '',
   production_type: 'feature-film',
-  genre: 'Drama',
+  genres: [],
+  genre: '',
   subgenre: '',
-  expected_duration: '110 minutes',
+  expected_duration: '90 minutes',
   language: 'English',
+  target_audience: '',
+  production_scale: 'independent',
+  country: '',
+  region: '',
+  community: '',
+  time_period: '',
   setting: '',
   historical_period: '',
-  target_audience: '',
+  number_of_seasons: undefined,
+  episodes_per_season: undefined,
   status: 'story-development',
-  logline: '',
-  premise: '',
-  theme: '',
-  synopsis: '',
-  screenplay_outline: '',
-  screenplay_notes: '',
-  production_overview: '',
-  shot_list: '',
-  storyboard_notes: '',
 };
 
 export default function NewProjectPage() {
   const router = useRouter();
   const [project, setProject] = useState<ProjectInput>(initialProject);
-  const [customGenre, setCustomGenre] = useState<string | null>(null);
-  const [customSubgenre, setCustomSubgenre] = useState<string | null>(null);
-  const [customAudience, setCustomAudience] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
+  const [genreSearch, setGenreSearch] = useState('');
+  const [customGenre, setCustomGenre] = useState('');
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const selectedGenres = project.genres ?? [];
+  const genreOptions = useMemo(
+    () => genres.filter((genre) => genre.toLowerCase().includes(genreSearch.toLowerCase())),
+    [genreSearch],
+  );
+  const allSubgenres = selectedGenres.flatMap((genre) => subgenres[genre] || []);
+  const currentSubgenres = allSubgenres.filter((value, index) => allSubgenres.indexOf(value) === index);
 
   function update<K extends keyof ProjectInput>(key: K, value: ProjectInput[K]) {
     setProject((current) => ({ ...current, [key]: value }));
   }
-  const durationOptions = durations[project.production_type];
-  const isPresetDuration = durationOptions.includes(project.expected_duration ?? '');
-  const subgenreOptions = subgenresByGenre[customGenre === null ? project.genre : ''] ?? customGenreSubgenres;
-  const storyContext: StoryContext = {
-    title: project.title || null,
-    production_type: project.production_type,
-    genre: customGenre?.trim() || project.genre,
-    subgenre: customSubgenre?.trim() || project.subgenre,
-    setting: project.setting,
-    historical_period: project.historical_period,
-    target_audience: customAudience?.trim() || project.target_audience,
-    logline: project.logline,
-    premise: project.premise,
-    theme: project.theme,
-    synopsis: project.synopsis,
-    existing_characters: [],
-  };
 
-  function applyStoryOption(field: StoryField, value: string) {
-    update(field, value);
+  function toggleGenre(genre: string) {
+    const updated = selectedGenres.includes(genre)
+      ? selectedGenres.filter((item) => item !== genre)
+      : [...selectedGenres, genre];
+    update('genres', updated);
+    update('genre', updated.join(', '));
+    if (!updated.includes(project.subgenre || '')) update('subgenre', '');
   }
 
-  async function submitProject(event: FormEvent<HTMLFormElement>) {
+  function addCustomGenre() {
+    const value = customGenre.trim();
+    if (value && !selectedGenres.some((genre) => genre.toLowerCase() === value.toLowerCase())) {
+      const updated = [...selectedGenres, value];
+      update('genres', updated);
+      update('genre', updated.join(', '));
+    }
+    setCustomGenre('');
+  }
+
+  function changeProductionType(value: ProductionType) {
+    update('production_type', value);
+    update('expected_duration', durations[value][value === 'television-series' ? 2 : 1]);
+  }
+
+  async function createProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
-    setIsSaving(true);
+    setSaving(true);
     try {
-      const savedProject = await api.createProject({
+      const created = await api.createProject({
         ...project,
-        genre: customGenre?.trim() || project.genre,
-        subgenre: customSubgenre?.trim() || project.subgenre,
-        target_audience: customAudience?.trim() || project.target_audience,
+        title: project.title.trim(),
+        genres: selectedGenres,
+        genre: selectedGenres.join(', '),
+        setting: [project.country, project.region, project.community].filter(Boolean).join(', ') || null,
       });
-      router.push(`/projects/${savedProject.id}/story`);
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Project could not be saved.');
+      router.push(`/projects/${created.id}/story`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Project could not be created.');
     } finally {
-      setIsSaving(false);
+      setSaving(false);
     }
   }
 
   return (
-    <main className="page-shell small-shell">
+    <div className="page-shell small-shell new-project-page">
       <header className="section-header">
-        <div>
-          <p className="eyebrow">New project</p>
-          <h1>Define the story foundation</h1>
-        </div>
+        <div><p className="eyebrow">New project · Step 1</p><h1>Set the scene</h1><p className="muted-copy">Start with the world and format. The story is yours to shape.</p></div>
       </header>
-
-      <section className="panel form-panel">
-        <form className="project-form" onSubmit={submitProject}>
-          <label>
-            Project title
-            <input
-              required
-              maxLength={200}
-              value={project.title}
-              onChange={(event) => update('title', event.target.value)}
-            />
-          </label>
-          <label>
-            Description
-            <textarea
-              value={project.description ?? ''}
-              onChange={(event) => update('description', event.target.value)}
-            />
-          </label>
-
-          <div className="two-col">
-            <label>
-              Production type
-              <select
-                value={project.production_type}
-                onChange={(event) => {
-                  const productionType = event.target.value as ProductionType;
-                  update('production_type', productionType);
-                  update('expected_duration', durations[productionType][0]);
-                }}
-              >
-                <option value="feature-film">Feature film</option>
-                <option value="television-series">Television series</option>
-                <option value="short-film">Short film</option>
-                <option value="documentary">Documentary</option>
-              </select>
-            </label>
-            <label>
-              Genre
-              <select
-                value={customGenre !== null ? 'custom' : project.genre}
-                onChange={(event) => {
-                  if (event.target.value === 'custom') {
-                    setCustomGenre('');
-                  } else {
-                    setCustomGenre(null);
-                    update('genre', event.target.value);
-                    setCustomSubgenre(null);
-                    update('subgenre', '');
-                  }
-                }}
-              >
-                {genres.map((genre) => <option key={genre} value={genre}>{genre}</option>)}
-                <option value="custom">Custom genre</option>
-              </select>
-            </label>
+      <form className="project-form project-form-panel" onSubmit={createProject}>
+        <section className="form-section">
+          <p className="eyebrow">The project</p>
+          <div className="form-field">
+            <label htmlFor="project-title">Working title</label>
+            <input id="project-title" required minLength={2} maxLength={200} value={project.title} onChange={(event) => update('title', event.target.value)} placeholder="A name to begin with" />
           </div>
-          {customGenre !== null && (
-            <label>
-              Custom genre
-              <input
-                required
-                value={customGenre}
-                onChange={(event) => setCustomGenre(event.target.value)}
-              />
-            </label>
-          )}
-
-          <div className="two-col">
-            <label>
-              Subgenre
-              <select
-                value={customSubgenre !== null ? 'custom' : project.subgenre || ''}
-                onChange={(event) => {
-                  if (event.target.value === 'custom') {
-                    setCustomSubgenre('');
-                    update('subgenre', '');
-                  } else {
-                    setCustomSubgenre(null);
-                    update('subgenre', event.target.value);
-                  }
-                }}
-              >
-                <option value="">Select a subgenre</option>
-                {subgenreOptions.map((subgenre) => (
-                  <option key={subgenre} value={subgenre}>{subgenre}</option>
-                ))}
-                <option value="custom">Custom subgenre</option>
-              </select>
-            </label>
-            <label>
-              Expected duration
-              <select
-                value={isPresetDuration ? project.expected_duration ?? '' : 'custom'}
-                onChange={(event) => update('expected_duration', event.target.value === 'custom' ? '' : event.target.value)}
-              >
-                {durationOptions.map((duration) => (
-                  <option key={duration}>{duration}</option>
-                ))}
-                <option value="custom">Custom duration</option>
-              </select>
-            </label>
+          <div className="form-field">
+            <label htmlFor="project-description">Description <span className="optional-label">Optional</span></label>
+            <textarea id="project-description" rows={3} maxLength={10000} value={project.description ?? ''} onChange={(event) => update('description', event.target.value)} placeholder="A few words about what sparked this project" />
           </div>
-          {customSubgenre !== null && (
-            <label>
-              Custom subgenre
-              <input
-                required
-                value={customSubgenre}
-                onChange={(event) => setCustomSubgenre(event.target.value)}
-              />
-            </label>
-          )}
-          {!isPresetDuration && (
-            <label>
-              Custom duration
-              <input
-                required
-                value={project.expected_duration ?? ''}
-                placeholder="e.g. 25 minutes"
-                onChange={(event) => update('expected_duration', event.target.value)}
-              />
-            </label>
-          )}
-
-          <div className="two-col">
-            <label>
-              Language
-              <input
-                value={project.language}
-                onChange={(event) => update('language', event.target.value)}
-              />
-            </label>
-            <label>
-              Target audience
-              <select
-                value={customAudience !== null ? 'custom' : project.target_audience || ''}
-                onChange={(event) => {
-                  if (event.target.value === 'custom') {
-                    setCustomAudience('');
-                    update('target_audience', '');
-                  } else {
-                    setCustomAudience(null);
-                    update('target_audience', event.target.value);
-                  }
-                }}
-              >
-                <option value="">Select a target audience</option>
-                {targetAudiences.map((audience) => (
-                  <option key={audience} value={audience}>{audience}</option>
-                ))}
-                <option value="custom">Other / custom</option>
+          <div className="form-grid">
+            <div className="form-field"><label htmlFor="production-type">Production type</label>
+              <select id="production-type" value={project.production_type} onChange={(event) => changeProductionType(event.target.value as ProductionType)}>
+                <option value="feature-film">Feature Film</option><option value="television-series">Television Series</option><option value="short-film">Short Film</option><option value="documentary">Documentary</option>
               </select>
-            </label>
-          </div>
-          {customAudience !== null && (
-            <label>
-              Custom target audience
-              <input
-                required
-                value={customAudience}
-                onChange={(event) => setCustomAudience(event.target.value)}
-              />
-            </label>
-          )}
-          <label>
-            Story setting, country, region, or community
-            <input
-              value={project.setting ?? ''}
-              onChange={(event) => update('setting', event.target.value)}
-            />
-          </label>
-          <label>
-            Historical period or year
-            <input
-              value={project.historical_period ?? ''}
-              onChange={(event) => update('historical_period', event.target.value)}
-            />
-          </label>
-
-          <h2>Story foundation</h2>
-          <p className="muted-copy ai-privacy-note">
-            When you ask for options, your current story details are sent to the configured AI provider.
-            Suggestions only enter this form when you choose them.
-          </p>
-          {([
-            ['logline', 'Logline'],
-            ['premise', 'Premise'],
-            ['theme', 'Theme'],
-            ['synopsis', 'Synopsis'],
-          ] as const).map(([field, label]) => (
-            <div className="story-ai-field" key={field}>
-              <label htmlFor={`new-project-${field}`}>
-                {label}
-                <textarea
-                  id={`new-project-${field}`}
-                  value={project[field] ?? ''}
-                  onChange={(event) => update(field, event.target.value)}
-                />
-              </label>
-              <StoryFieldAssistant
-                field={field}
-                currentValue={project[field] ?? ''}
-                context={storyContext}
-                onApply={(value) => applyStoryOption(field, value)}
-              />
             </div>
-          ))}
-
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="actions-row">
-            <button type="submit" className="primary-button" disabled={isSaving}>
-              {isSaving ? 'Creating project…' : 'Create project'}
-            </button>
-            <a href="/projects">Cancel</a>
+            <div className="form-field"><label htmlFor="project-language">Language</label><input id="project-language" value={project.language} onChange={(event) => update('language', event.target.value)} placeholder="e.g. English" /></div>
           </div>
-        </form>
-      </section>
-    </main>
+        </section>
+
+        <section className="form-section">
+          <p className="eyebrow">Genre</p>
+          <div className="form-field"><label htmlFor="genre-search">Search genres</label><input id="genre-search" value={genreSearch} onChange={(event) => setGenreSearch(event.target.value)} placeholder="Type to find a genre…" /></div>
+          <div className="genre-choices" role="group" aria-label="Select one or more genres">
+            {genreOptions.map((genre) => (
+              <label className={`genre-choice ${selectedGenres.includes(genre) ? 'is-selected' : ''}`} key={genre}>
+                <input type="checkbox" checked={selectedGenres.includes(genre)} onChange={() => toggleGenre(genre)} />
+                <span>{genre}</span>
+              </label>
+            ))}
+            {genreOptions.length === 0 && <span className="muted-copy">No matching genres. Add a custom genre below.</span>}
+          </div>
+          <div className="form-inline-add">
+            <input aria-label="Custom genre" value={customGenre} onChange={(event) => setCustomGenre(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addCustomGenre(); } }} placeholder="Add your own genre" />
+            <button type="button" className="secondary-button" onClick={addCustomGenre}>Add genre</button>
+          </div>
+          {selectedGenres.length > 0 && <p className="selection-summary">Selected: {selectedGenres.join(' · ')}</p>}
+          <div className="form-field subgenre-field"><label htmlFor="subgenre">Subgenre <span className="optional-label">Custom entries welcome</span></label>
+            <input id="subgenre" list="subgenre-options" value={project.subgenre ?? ''} onChange={(event) => update('subgenre', event.target.value)} placeholder="Choose or enter a subgenre" />
+            <datalist id="subgenre-options">{currentSubgenres.map((value) => <option key={value} value={value} />)}</datalist>
+          </div>
+        </section>
+
+        <section className="form-section">
+          <p className="eyebrow">Format and audience</p>
+          <div className="form-grid">
+            <div className="form-field"><label htmlFor="duration">Expected {project.production_type === 'television-series' ? 'episode duration' : 'duration'}</label>
+              <input id="duration" list="duration-options" value={project.expected_duration ?? ''} onChange={(event) => update('expected_duration', event.target.value)} placeholder="Enter a duration" />
+              <datalist id="duration-options">{durations[project.production_type].map((value) => <option key={value} value={value} />)}</datalist>
+              <small>{project.production_type === 'short-film' ? 'Short film: 1–40 minutes.' : project.production_type === 'feature-film' ? 'Feature film: 70–180 minutes.' : project.production_type === 'documentary' ? 'Documentary: 5–180 minutes.' : 'Typical episode lengths: 15, 30, 45, or 60 minutes.'}</small>
+            </div>
+            {project.production_type === 'television-series' && <>
+              <div className="form-field"><label htmlFor="seasons">Number of seasons</label><input id="seasons" type="number" min={1} max={100} value={project.number_of_seasons ?? ''} onChange={(event) => update('number_of_seasons', event.target.value ? Number(event.target.value) : undefined)} /></div>
+              <div className="form-field"><label htmlFor="episodes">Episodes per season</label><input id="episodes" type="number" min={1} max={100} value={project.episodes_per_season ?? ''} onChange={(event) => update('episodes_per_season', event.target.value ? Number(event.target.value) : undefined)} /></div>
+            </>}
+            <div className="form-field"><label htmlFor="audience">Target audience</label><input id="audience" value={project.target_audience ?? ''} onChange={(event) => update('target_audience', event.target.value)} placeholder="e.g. family audiences, adults" /></div>
+            <div className="form-field"><label htmlFor="scale">Intended production scale</label>
+              <select id="scale" value={project.production_scale ?? ''} onChange={(event) => update('production_scale', event.target.value)}>
+                <option value="independent">Independent</option><option value="low-budget">Low-budget</option><option value="medium">Medium</option><option value="large">Large</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section className="form-section">
+          <p className="eyebrow">Setting</p>
+          <div className="form-grid">
+            <div className="form-field"><label htmlFor="country">Country</label><input id="country" value={project.country ?? ''} onChange={(event) => update('country', event.target.value)} /></div>
+            <div className="form-field"><label htmlFor="region">Region</label><input id="region" value={project.region ?? ''} onChange={(event) => update('region', event.target.value)} /></div>
+            <div className="form-field"><label htmlFor="community">City or community</label><input id="community" value={project.community ?? ''} onChange={(event) => update('community', event.target.value)} /></div>
+            <div className="form-field"><label htmlFor="period">Time period or year</label><input id="period" value={project.time_period ?? ''} onChange={(event) => update('time_period', event.target.value)} placeholder="e.g. 1975, present day" /></div>
+          </div>
+        </section>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="actions-row form-footer">
+          <Link href="/dashboard" className="secondary-button inline-link">Cancel</Link>
+          <button type="submit" className="primary-button" disabled={saving || selectedGenres.length === 0}>{saving ? 'Creating project…' : 'Create and develop story →'}</button>
+        </div>
+      </form>
+    </div>
   );
 }

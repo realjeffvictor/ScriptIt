@@ -1,42 +1,55 @@
 # ScriptForge
 
-A minimal AI-powered scriptwriting and film production platform starter.
+ScriptForge is a private, human-led screenwriting and film-development workspace. Phase 1 covers accounts, project management, Story Development, and an optional project-aware AI consultant. Writers approve all story decisions; AI output remains a suggestion until explicitly accepted.
 
 ## Stack
-- Backend: FastAPI + SQLAlchemy + SQLite
-- Frontend: Next.js + TypeScript
 
-## Getting started
+- Backend: FastAPI, SQLAlchemy, SQLite
+- Frontend: Next.js 14, React, TypeScript
 
-### Backend
+## Run locally
+
+1. Copy `backend/.env.example` to `backend/.env`. Use a unique `SECRET_KEY` (for example, generate one with `openssl rand -hex 32`).
+2. Start the API:
+
+   ```bash
+   cd scriptforge/backend
+   python3 -m pip install -r requirements.txt
+   uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+   ```
+
+3. In a second terminal, start the web app:
+
+   ```bash
+   cd scriptforge/frontend
+   npm install
+   npm run dev -- --hostname 0.0.0.0 --port 3000
+   ```
+
+Open [http://localhost:3000](http://localhost:3000). The API health check is at `http://localhost:8000/api/v1/health`. Project data is stored in `backend/scriptforge.db`.
+
+### Docker Compose
+
+With Docker Engine and Compose installed:
 
 ```bash
-cd scriptforge/backend
-python3 -m pip install --break-system-packages -r requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+cd scriptforge
+sudo docker compose up --build
 ```
 
-### Frontend
+The web app is available on port `3000`, and the API on port `8000`. The backend reads `backend/.env` from the mounted backend directory. Keep secrets there; never use a `NEXT_PUBLIC_` variable for a secret.
 
-```bash
-cd scriptforge/frontend
-npm install
-npm run dev -- --hostname 0.0.0.0 --port 3000
-```
+## Accounts and password recovery
 
-## API
+Register with a name, email, and a password of at least 10 characters. Sessions use an HTTP-only cookie. Every project and project-related API operation is scoped to the signed-in owner. Configure a persistent, unique `SECRET_KEY` before deployment.
 
-- Health check: `GET /api/v1/health`
-- Projects: `GET /api/v1/projects`, `POST /api/v1/projects`, `GET/PATCH/DELETE /api/v1/projects/{id}`
-- Story fields are saved on the project with `PATCH /api/v1/projects/{id}`.
-- Characters: `GET/POST /api/v1/projects/{id}/characters` and `PATCH/DELETE /api/v1/projects/{id}/characters/{character_id}`
-- Production checklist: `GET/POST /api/v1/projects/{id}/production-checklist` and `PATCH/DELETE /api/v1/projects/{id}/production-checklist/{item_id}`
-- Scenes: `GET/POST /api/v1/projects/{id}/scenes`, `PATCH/DELETE /api/v1/projects/{id}/scenes/{scene_id}`, and `PATCH /api/v1/projects/{id}/scenes/order`
-- AI story-bible options: `POST /api/v1/ai/story-field-options` and `POST /api/v1/ai/character-options`
+Password reset email requires SMTP. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `FRONTEND_URL` in `backend/.env`. If mail is not configured, the reset form returns an explicit configuration error rather than claiming an email was sent.
 
-The frontend defaults to `http://127.0.0.1:8000` for the API. Set `NEXT_PUBLIC_API_URL` if the backend is hosted elsewhere. The SQLite database is created in the backend working directory; existing SQLite project tables receive missing story columns at startup without dropping existing data.
+For HTTPS deployments, set `COOKIE_SECURE=true` and set `FRONTEND_URL` to the actual frontend origin.
 
-Story-bible suggestions use an OpenAI-compatible chat-completions API. When a writer requests options, their current story details and character profiles are sent to the configured provider. Configure these variables in `backend/.env`; keep the API key on the backend and never put it in a `NEXT_PUBLIC_` variable:
+## AI assistant
+
+AI is optional. Without a provider key, the assistant displays **AI not configured** and does not invent a response. To enable it, set these values in `backend/.env`, then restart the API:
 
 ```env
 AI_API_KEY=your-provider-key
@@ -44,6 +57,30 @@ AI_BASE_URL=https://api.openai.com/v1
 AI_MODEL=gpt-4o-mini
 ```
 
-Set `AI_BASE_URL` and `AI_MODEL` for a different OpenAI-compatible provider. The project form and story workspace offer three contextual options for logline, premise, theme, synopsis, and character profiles. A writer must choose an option; it only updates the editable draft and is not saved until the writer submits the form.
+The backend sends project details, current Story Development content, characters, the latest approved Story Bible, and writer corrections to the configured OpenAI-compatible chat-completions provider only when the writer submits a request. Responses stream into a visibly marked suggestion. Accept, edit, or dismiss is an explicit writer action.
 
-The project form, project list/dashboard, story foundation, character workspace, screenplay draft, and production planning sections use the API and persist edits. The screenplay workspace stores scene outlines and script notes and supports an ordered scene-by-beat outline with locations, time of day, characters, and action. The production planning page stores production overview, shot list, storyboard notes, and a project-scoped checklist of production tasks.
+## Phase 1 scope
+
+- Account registration, login, logout, profile, and SMTP-backed password reset
+- Dashboard, private project create/open/duplicate/archive/delete
+- Project formats: Feature Film, Television Series, Short Film, and Documentary
+- Story Development with autosaved, versioned sections and character profiles, documentary evidence status, and immutable approved Story Bible versions
+- Project-aware AI modes, streamed responses, stored suggestion decisions, and writer corrections
+
+Structure, Screenplay, Rewrites, Feedback, Packaging, Pre-production, Shooting Script, Shot List, Storyboard, collaboration, and exports are not implemented in Phase 1; navigation marks later stages as coming in a later phase.
+
+## Validation
+
+Backend unit tests:
+
+```bash
+cd scriptforge/backend
+python3 -m unittest discover -s tests -v
+```
+
+Frontend production build:
+
+```bash
+cd scriptforge/frontend
+npm run build
+```
