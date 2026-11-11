@@ -3,7 +3,8 @@
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { api, ProductionType, ProjectInput } from '@/lib/api';
+import { api, ProductionType, ProjectInput, StoryContext, StoryField } from '@/lib/api';
+import { StoryFieldAssistant } from '@/components/ai-assistant/story-bible-assistants';
 
 const genres = [
   'Action',
@@ -88,6 +89,11 @@ const initialProject: ProjectInput = {
   premise: '',
   theme: '',
   synopsis: '',
+  screenplay_outline: '',
+  screenplay_notes: '',
+  production_overview: '',
+  shot_list: '',
+  storyboard_notes: '',
 };
 
 export default function NewProjectPage() {
@@ -105,6 +111,24 @@ export default function NewProjectPage() {
   const durationOptions = durations[project.production_type];
   const isPresetDuration = durationOptions.includes(project.expected_duration ?? '');
   const subgenreOptions = subgenresByGenre[customGenre === null ? project.genre : ''] ?? customGenreSubgenres;
+  const storyContext: StoryContext = {
+    title: project.title || null,
+    production_type: project.production_type,
+    genre: customGenre?.trim() || project.genre,
+    subgenre: customSubgenre?.trim() || project.subgenre,
+    setting: project.setting,
+    historical_period: project.historical_period,
+    target_audience: customAudience?.trim() || project.target_audience,
+    logline: project.logline,
+    premise: project.premise,
+    theme: project.theme,
+    synopsis: project.synopsis,
+    existing_characters: [],
+  };
+
+  function applyStoryOption(field: StoryField, value: string) {
+    update(field, value);
+  }
 
   async function submitProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -314,22 +338,33 @@ export default function NewProjectPage() {
           </label>
 
           <h2>Story foundation</h2>
-          <label>
-            Logline
-            <textarea value={project.logline ?? ''} onChange={(event) => update('logline', event.target.value)} />
-          </label>
-          <label>
-            Premise
-            <textarea value={project.premise ?? ''} onChange={(event) => update('premise', event.target.value)} />
-          </label>
-          <label>
-            Theme
-            <textarea value={project.theme ?? ''} onChange={(event) => update('theme', event.target.value)} />
-          </label>
-          <label>
-            Synopsis
-            <textarea value={project.synopsis ?? ''} onChange={(event) => update('synopsis', event.target.value)} />
-          </label>
+          <p className="muted-copy ai-privacy-note">
+            When you ask for options, your current story details are sent to the configured AI provider.
+            Suggestions only enter this form when you choose them.
+          </p>
+          {([
+            ['logline', 'Logline'],
+            ['premise', 'Premise'],
+            ['theme', 'Theme'],
+            ['synopsis', 'Synopsis'],
+          ] as const).map(([field, label]) => (
+            <div className="story-ai-field" key={field}>
+              <label htmlFor={`new-project-${field}`}>
+                {label}
+                <textarea
+                  id={`new-project-${field}`}
+                  value={project[field] ?? ''}
+                  onChange={(event) => update(field, event.target.value)}
+                />
+              </label>
+              <StoryFieldAssistant
+                field={field}
+                currentValue={project[field] ?? ''}
+                context={storyContext}
+                onApply={(value) => applyStoryOption(field, value)}
+              />
+            </div>
+          ))}
 
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="actions-row">

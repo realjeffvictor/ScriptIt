@@ -295,6 +295,77 @@ h1 {
   font-weight: 600;
 }
 
+.story-ai-field {
+  display: grid;
+  gap: 6px;
+}
+
+.ai-privacy-note {
+  margin: -8px 0 18px !important;
+  font-size: 0.9rem;
+}
+
+.ai-assist {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.ai-assist-trigger {
+  padding: 6px 0;
+  color: #b6c8ff;
+}
+
+.ai-assist-trigger:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.ai-assist-error {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.ai-option-list {
+  display: grid;
+  width: 100%;
+  gap: 10px;
+}
+
+.ai-assist-hint {
+  font-size: 0.9rem;
+}
+
+.ai-option-card {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid rgba(124, 156, 255, 0.25);
+  border-radius: 14px;
+  background: rgba(124, 156, 255, 0.06);
+}
+
+.ai-option-card p {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.ai-option-card h4 {
+  margin: 0;
+}
+
+.ai-option-card small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.ai-option-card button {
+  justify-self: start;
+}
+
 .project-form input,
 .project-form textarea,
 .project-form select {
@@ -305,6 +376,220 @@ h1 {
   color: var(--text);
   padding: 12px 14px;
   font: inherit;
+}
+
+.checklist-add-form input {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(11, 16, 32, 0.8);
+  color: var(--text);
+  padding: 12px 14px;
+  font: inherit;
+}
+
+.checklist-panel {
+  margin-top: 20px;
+}
+
+.checklist-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.checklist-heading h2 {
+  margin: 0 0 4px;
+}
+
+.checklist-add-form {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.checklist-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checklist-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.checklist-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.checklist-task input {
+  accent-color: var(--brand-strong);
+}
+
+.checklist-task.completed span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.checklist-empty {
+  margin-top: 12px !important;
+}
+
+.checklist-item button:disabled,
+.checklist-add-form button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.scene-workspace {
+  margin-top: 20px;
+}
+
+.scene-workspace-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.scene-workspace-heading h2 {
+  margin: 0 0 8px;
+}
+
+.scene-workspace-heading .eyebrow {
+  margin-bottom: 6px;
+}
+
+.scene-create-form {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(124, 156, 255, 0.03);
+}
+
+.scene-create-form label,
+.scene-fields label {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.scene-create-form input,
+.scene-fields input,
+.scene-fields textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(11, 16, 32, 0.8);
+  color: var(--text);
+  padding: 12px 14px;
+  font: inherit;
+}
+
+.scene-fields textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.scene-list {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: scene;
+}
+
+.scene-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(124, 156, 255, 0.02);
+}
+
+.scene-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.scene-number {
+  color: var(--brand);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.scene-order-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.scene-order-actions button {
+  min-width: 40px;
+}
+
+.scene-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.scene-heading-field,
+.scene-beat-field,
+.scene-action-field {
+  grid-column: 1 / -1;
+}
+
+.scene-actions {
+  margin-top: 16px;
+}
+
+.scene-empty {
+  padding: 12px 0;
+}
+
+.scene-card button:disabled,
+.scene-create-form button:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .project-form textarea {
@@ -433,5 +718,23 @@ h1 {
   .actions-row {
     display: grid;
     align-items: flex-start;
+  }
+
+  .scene-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .scene-heading-field,
+  .scene-beat-field,
+  .scene-action-field {
+    grid-column: auto;
+  }
+
+  .scene-workspace-heading {
+    display: grid;
+  }
+
+  .checklist-add-form {
+    display: grid;
   }
 }

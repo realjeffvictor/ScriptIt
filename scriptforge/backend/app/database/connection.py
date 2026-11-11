@@ -26,6 +26,11 @@ def migrate_existing_schema() -> None:
         "premise": "TEXT",
         "theme": "TEXT",
         "synopsis": "TEXT",
+        "screenplay_outline": "TEXT",
+        "screenplay_notes": "TEXT",
+        "production_overview": "TEXT",
+        "shot_list": "TEXT",
+        "storyboard_notes": "TEXT",
     }
 
     with engine.begin() as connection:

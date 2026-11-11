@@ -5,8 +5,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from app.ai.story_suggestions import (
+    CharacterOptionsResponse,
+    CharacterSuggestionRequest,
+    StoryFieldSuggestionRequest,
+    StoryOptionsResponse,
+    suggest_character_profiles,
+    suggest_story_field,
+)
 from app.database.connection import SessionLocal
-from app.models.project import Character, ProductionType, Project
+from app.models.project import Character, ProductionChecklistItem, ProductionType, Project, Scene
 
 router = APIRouter(prefix="/v1", tags=["v1"])
 
@@ -38,6 +46,11 @@ class ProjectCreate(BaseModel):
     premise: str | None = None
     theme: str | None = None
     synopsis: str | None = None
+    screenplay_outline: str | None = None
+    screenplay_notes: str | None = None
+    production_overview: str | None = None
+    shot_list: str | None = None
+    storyboard_notes: str | None = None
 
 
 class ProjectUpdate(BaseModel):
@@ -56,6 +69,11 @@ class ProjectUpdate(BaseModel):
     premise: str | None = None
     theme: str | None = None
     synopsis: str | None = None
+    screenplay_outline: str | None = None
+    screenplay_notes: str | None = None
+    production_overview: str | None = None
+    shot_list: str | None = None
+    storyboard_notes: str | None = None
 
 
 class CharacterCreate(BaseModel):
@@ -99,6 +117,63 @@ class CharacterRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ProductionChecklistCreate(BaseModel):
+    task: str = Field(..., min_length=1, max_length=200)
+
+
+class ProductionChecklistUpdate(BaseModel):
+    task: str | None = Field(default=None, min_length=1, max_length=200)
+    completed: bool | None = None
+
+
+class ProductionChecklistRead(BaseModel):
+    id: int
+    project_id: int
+    task: str
+    completed: bool
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SceneCreate(BaseModel):
+    heading: str = Field(..., min_length=1, max_length=160)
+    location: str | None = Field(default=None, max_length=160)
+    time_of_day: str | None = Field(default=None, max_length=40)
+    beat: str = Field(..., min_length=1, max_length=500)
+    action: str | None = None
+    characters: str | None = Field(default=None, max_length=500)
+
+
+class SceneUpdate(BaseModel):
+    heading: str | None = Field(default=None, min_length=1, max_length=160)
+    location: str | None = Field(default=None, max_length=160)
+    time_of_day: str | None = Field(default=None, max_length=40)
+    beat: str | None = Field(default=None, min_length=1, max_length=500)
+    action: str | None = None
+    characters: str | None = Field(default=None, max_length=500)
+
+
+class SceneOrderUpdate(BaseModel):
+    scene_ids: list[int] = Field(..., min_length=1)
+
+
+class SceneRead(BaseModel):
+    id: int
+    project_id: int
+    position: int
+    heading: str
+    location: str | None = None
+    time_of_day: str | None = None
+    beat: str
+    action: str | None = None
+    characters: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class ProjectRead(BaseModel):
     id: int
     title: str
@@ -116,6 +191,11 @@ class ProjectRead(BaseModel):
     premise: str | None = None
     theme: str | None = None
     synopsis: str | None = None
+    screenplay_outline: str | None = None
+    screenplay_notes: str | None = None
+    production_overview: str | None = None
+    shot_list: str | None = None
+    storyboard_notes: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -125,6 +205,16 @@ class ProjectRead(BaseModel):
 @router.get("/health")
 def health_check() -> dict[str, str]:
     return {"status": "ok", "service": "scriptforge-api"}
+
+
+@router.post("/ai/story-field-options", response_model=StoryOptionsResponse)
+def get_story_field_options(request: StoryFieldSuggestionRequest):
+    return suggest_story_field(request)
+
+
+@router.post("/ai/character-options", response_model=CharacterOptionsResponse)
+def get_character_options(request: CharacterSuggestionRequest):
+    return suggest_character_profiles(request)
 
 
 @router.get("/projects", response_model=list[ProjectRead])
@@ -154,6 +244,11 @@ def create_project(project: ProjectCreate, db: DbDep):
         premise=project.premise,
         theme=project.theme,
         synopsis=project.synopsis,
+        screenplay_outline=project.screenplay_outline,
+        screenplay_notes=project.screenplay_notes,
+        production_overview=project.production_overview,
+        shot_list=project.shot_list,
+        storyboard_notes=project.storyboard_notes,
     )
     db.add(db_project)
     db.commit()
@@ -262,4 +357,203 @@ def delete_character(project_id: int, character_id: int, db: DbDep):
     if not character:
         raise HTTPException(status_code=404, detail="Character not found")
     db.delete(character)
+    db.commit()
+
+
+@router.get(
+    "/projects/{project_id}/production-checklist",
+    response_model=list[ProductionChecklistRead],
+)
+def list_production_checklist(project_id: int, db: DbDep):
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return (
+        db.query(ProductionChecklistItem)
+        .filter(ProductionChecklistItem.project_id == project_id)
+        .order_by(ProductionChecklistItem.id.asc())
+        .all()
+    )
+
+
+@router.post(
+    "/projects/{project_id}/production-checklist",
+    response_model=ProductionChecklistRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_production_checklist_item(
+    project_id: int,
+    item: ProductionChecklistCreate,
+    db: DbDep,
+):
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    db_item = ProductionChecklistItem(project_id=project_id, task=item.task.strip())
+    if not db_item.task:
+        raise HTTPException(status_code=422, detail="Task cannot be blank")
+    db.add(db_item)
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+
+@router.patch(
+    "/projects/{project_id}/production-checklist/{item_id}",
+    response_model=ProductionChecklistRead,
+)
+def update_production_checklist_item(
+    project_id: int,
+    item_id: int,
+    item_update: ProductionChecklistUpdate,
+    db: DbDep,
+):
+    item = (
+        db.query(ProductionChecklistItem)
+        .filter(
+            ProductionChecklistItem.project_id == project_id,
+            ProductionChecklistItem.id == item_id,
+        )
+        .first()
+    )
+    if not item:
+        raise HTTPException(status_code=404, detail="Checklist item not found")
+
+    updates = item_update.model_dump(exclude_unset=True)
+    if "task" in updates:
+        updates["task"] = updates["task"].strip()
+        if not updates["task"]:
+            raise HTTPException(status_code=422, detail="Task cannot be blank")
+    for field, value in updates.items():
+        setattr(item, field, value)
+
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.delete(
+    "/projects/{project_id}/production-checklist/{item_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_production_checklist_item(project_id: int, item_id: int, db: DbDep):
+    item = (
+        db.query(ProductionChecklistItem)
+        .filter(
+            ProductionChecklistItem.project_id == project_id,
+            ProductionChecklistItem.id == item_id,
+        )
+        .first()
+    )
+    if not item:
+        raise HTTPException(status_code=404, detail="Checklist item not found")
+    db.delete(item)
+    db.commit()
+
+
+@router.get("/projects/{project_id}/scenes", response_model=list[SceneRead])
+def list_scenes(project_id: int, db: DbDep):
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return (
+        db.query(Scene)
+        .filter(Scene.project_id == project_id)
+        .order_by(Scene.position.asc(), Scene.id.asc())
+        .all()
+    )
+
+
+@router.post(
+    "/projects/{project_id}/scenes",
+    response_model=SceneRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_scene(project_id: int, scene: SceneCreate, db: DbDep):
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    values = scene.model_dump()
+    values["heading"] = values["heading"].strip()
+    values["beat"] = values["beat"].strip()
+    if not values["heading"] or not values["beat"]:
+        raise HTTPException(status_code=422, detail="Scene heading and beat cannot be blank")
+    position = (
+        db.query(Scene.position)
+        .filter(Scene.project_id == project_id)
+        .order_by(Scene.position.desc())
+        .limit(1)
+        .scalar()
+    )
+    db_scene = Scene(project_id=project_id, position=(position + 1 if position is not None else 0), **values)
+    db.add(db_scene)
+    db.commit()
+    db.refresh(db_scene)
+    return db_scene
+
+
+@router.patch("/projects/{project_id}/scenes/order", response_model=list[SceneRead])
+def reorder_scenes(project_id: int, order_update: SceneOrderUpdate, db: DbDep):
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    scenes = (
+        db.query(Scene)
+        .filter(Scene.project_id == project_id)
+        .order_by(Scene.position.asc(), Scene.id.asc())
+        .all()
+    )
+    requested_ids = order_update.scene_ids
+    if len(requested_ids) != len(set(requested_ids)) or set(requested_ids) != {
+        scene.id for scene in scenes
+    }:
+        raise HTTPException(status_code=422, detail="Scene order must include every project scene exactly once")
+
+    scenes_by_id = {scene.id: scene for scene in scenes}
+    for position, scene_id in enumerate(requested_ids):
+        scenes_by_id[scene_id].position = position
+    db.commit()
+    return [scenes_by_id[scene_id] for scene_id in requested_ids]
+
+
+@router.patch("/projects/{project_id}/scenes/{scene_id}", response_model=SceneRead)
+def update_scene(project_id: int, scene_id: int, scene_update: SceneUpdate, db: DbDep):
+    scene = (
+        db.query(Scene)
+        .filter(Scene.project_id == project_id, Scene.id == scene_id)
+        .first()
+    )
+    if not scene:
+        raise HTTPException(status_code=404, detail="Scene not found")
+
+    updates = scene_update.model_dump(exclude_unset=True)
+    for field in ("heading", "beat"):
+        if field in updates:
+            updates[field] = updates[field].strip()
+            if not updates[field]:
+                raise HTTPException(status_code=422, detail=f"Scene {field} cannot be blank")
+    for field, value in updates.items():
+        setattr(scene, field, value)
+
+    db.commit()
+    db.refresh(scene)
+    return scene
+
+
+@router.delete(
+    "/projects/{project_id}/scenes/{scene_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_scene(project_id: int, scene_id: int, db: DbDep):
+    scene = (
+        db.query(Scene)
+        .filter(Scene.project_id == project_id, Scene.id == scene_id)
+        .first()
+    )
+    if not scene:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    db.delete(scene)
     db.commit()

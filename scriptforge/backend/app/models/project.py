@@ -37,6 +37,11 @@ class Project(Base):
     premise: Mapped[str | None] = mapped_column(Text, nullable=True)
     theme: Mapped[str | None] = mapped_column(Text, nullable=True)
     synopsis: Mapped[str | None] = mapped_column(Text, nullable=True)
+    screenplay_outline: Mapped[str | None] = mapped_column(Text, nullable=True)
+    screenplay_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    production_overview: Mapped[str | None] = mapped_column(Text, nullable=True)
+    shot_list: Mapped[str | None] = mapped_column(Text, nullable=True)
+    storyboard_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -45,6 +50,16 @@ class Project(Base):
     )
 
     characters: Mapped[list["Character"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+    production_checklist: Mapped[list["ProductionChecklistItem"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+        order_by="ProductionChecklistItem.id",
+    )
+    scenes: Mapped[list["Scene"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+        order_by="Scene.position",
+    )
 
 
 class Character(Base):
@@ -64,3 +79,37 @@ class Character(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     project: Mapped[Project] = relationship(back_populates="characters")
+
+
+class ProductionChecklistItem(Base):
+    __tablename__ = "production_checklist_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    project_id: Mapped[int] = mapped_column(Integer, ForeignKey("projects.id"), nullable=False)
+    task: Mapped[str] = mapped_column(String(200), nullable=False)
+    completed: Mapped[bool] = mapped_column(default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    project: Mapped[Project] = relationship(back_populates="production_checklist")
+
+
+class Scene(Base):
+    __tablename__ = "scenes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    project_id: Mapped[int] = mapped_column(Integer, ForeignKey("projects.id"), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    heading: Mapped[str] = mapped_column(String(160), nullable=False)
+    location: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    time_of_day: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    beat: Mapped[str] = mapped_column(String(500), nullable=False)
+    action: Mapped[str | None] = mapped_column(Text, nullable=True)
+    characters: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    project: Mapped[Project] = relationship(back_populates="scenes")

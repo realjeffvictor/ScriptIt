@@ -3,7 +3,11 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 
-import { api, Character, CharacterInput, Project } from '@/lib/api';
+import { api, Character, CharacterInput, Project, StoryContext, StoryField } from '@/lib/api';
+import {
+  CharacterProfileAssistant,
+  StoryFieldAssistant,
+} from '@/components/ai-assistant/story-bible-assistants';
 
 const emptyCharacter: CharacterInput = {
   name: '',
@@ -21,10 +25,14 @@ function CharacterFields({
   value,
   onChange,
   prefix,
+  context,
+  onApplySuggestion,
 }: {
   value: CharacterInput;
   onChange: (field: keyof CharacterInput, nextValue: string) => void;
   prefix: string;
+  context: StoryContext;
+  onApplySuggestion: (character: CharacterInput) => void;
 }) {
   return (
     <>
@@ -66,6 +74,11 @@ function CharacterFields({
         Character arc
         <textarea value={value.arc ?? ''} onChange={(event) => onChange('arc', event.target.value)} />
       </label>
+      <CharacterProfileAssistant
+        currentCharacter={value}
+        context={context}
+        onApply={onApplySuggestion}
+      />
     </>
   );
 }
@@ -217,6 +230,18 @@ export default function StoryPage({ params }: { params: { projectId: string } })
     );
   }
 
+  const storyContext: StoryContext = {
+    title: project.title,
+    production_type: project.production_type,
+    genre: project.genre,
+    subgenre: project.subgenre,
+    setting: project.setting,
+    historical_period: project.historical_period,
+    target_audience: project.target_audience,
+    ...storyDraft,
+    existing_characters: characters.map(toCharacterInput),
+  };
+
   return (
     <main className="page-shell">
       <header className="section-header">
@@ -242,23 +267,34 @@ export default function StoryPage({ params }: { params: { projectId: string } })
       <section className="panel-grid two-up">
         <div className="panel">
           <h2>Story development</h2>
+          <p className="muted-copy ai-privacy-note">
+            When you ask for options, your current story details and character profiles are sent to the
+            configured AI provider. Suggestions only enter your draft when you choose them.
+          </p>
           <form className="project-form" onSubmit={saveStory}>
-            <label>
-              Logline
-              <textarea value={storyDraft.logline} onChange={(event) => setStoryDraft({ ...storyDraft, logline: event.target.value })} />
-            </label>
-            <label>
-              Premise
-              <textarea value={storyDraft.premise} onChange={(event) => setStoryDraft({ ...storyDraft, premise: event.target.value })} />
-            </label>
-            <label>
-              Theme
-              <textarea value={storyDraft.theme} onChange={(event) => setStoryDraft({ ...storyDraft, theme: event.target.value })} />
-            </label>
-            <label>
-              Synopsis
-              <textarea value={storyDraft.synopsis} onChange={(event) => setStoryDraft({ ...storyDraft, synopsis: event.target.value })} />
-            </label>
+            {([
+              ['logline', 'Logline'],
+              ['premise', 'Premise'],
+              ['theme', 'Theme'],
+              ['synopsis', 'Synopsis'],
+            ] as const).map(([field, label]) => (
+              <div className="story-ai-field" key={field}>
+                <label htmlFor={`story-${field}`}>
+                  {label}
+                  <textarea
+                    id={`story-${field}`}
+                    value={storyDraft[field]}
+                    onChange={(event) => setStoryDraft((current) => ({ ...current, [field]: event.target.value }))}
+                  />
+                </label>
+                <StoryFieldAssistant
+                  field={field}
+                  currentValue={storyDraft[field]}
+                  context={storyContext}
+                  onApply={(value) => setStoryDraft((current) => ({ ...current, [field]: value }))}
+                />
+              </div>
+            ))}
             <button type="submit" className="primary-button" disabled={isSavingStory}>
               {isSavingStory ? 'Saving…' : 'Save story foundation'}
             </button>
@@ -278,7 +314,9 @@ export default function StoryPage({ params }: { params: { projectId: string } })
               <CharacterFields
                 value={newCharacter}
                 prefix="Character"
+                context={storyContext}
                 onChange={(field, value) => updateCharacterDraft(setNewCharacter, field, value)}
+                onApplySuggestion={setNewCharacter}
               />
               <button type="submit" className="primary-button" disabled={isSavingCharacter}>
                 {isSavingCharacter ? 'Saving…' : 'Add character'}
@@ -296,7 +334,9 @@ export default function StoryPage({ params }: { params: { projectId: string } })
                     <CharacterFields
                       value={editingCharacter}
                       prefix="Character"
+                      context={storyContext}
                       onChange={(field, value) => updateCharacterDraft(setEditingCharacter, field, value)}
+                      onApplySuggestion={setEditingCharacter}
                     />
                     <div className="actions-row">
                       <button type="submit" className="secondary-button">Save changes</button>
