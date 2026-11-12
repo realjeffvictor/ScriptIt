@@ -72,6 +72,11 @@ class Project(Base):
         cascade="all, delete-orphan",
         order_by="Scene.position",
     )
+    screenplay: Mapped["Screenplay | None"] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
 
 
 class Character(Base):

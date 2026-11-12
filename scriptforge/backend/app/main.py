@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.phase1 import router as api_router
+from app.api.v1.screenplay import router as screenplay_router
 from app.core.config import settings
 from app.database.base import Base
 from app.database.connection import engine, migrate_existing_schema
@@ -16,6 +17,7 @@ from app.models.phase1 import (
     User,
 )
 from app.models.project import Character, Project, ProductionChecklistItem, Scene
+from app.models.screenplay import Screenplay, ScreenplayVersion
 
 Base.metadata.create_all(bind=engine)
 migrate_existing_schema()
@@ -35,6 +37,7 @@ app.add_middleware(
 )
 
 app.include_router(api_router)
+app.include_router(screenplay_router)
 
 
 @app.get("/")

@@ -129,6 +129,49 @@ export type StoryFieldSuggestionInput = {
   context: StoryContext;
 };
 export type AIStatus = { configured: boolean; missing_variable: string | null };
+export type ScreenplayElementType =
+  | 'scene_heading'
+  | 'action'
+  | 'character'
+  | 'dialogue'
+  | 'parenthetical'
+  | 'transition'
+  | 'shot'
+  | 'centered_text'
+  | 'page_break';
+export type ScreenplayElement = { id: string; type: ScreenplayElementType; text: string };
+export type ScreenplayTitlePage = {
+  title?: string;
+  credit?: string;
+  author?: string;
+  contact?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  draft_date?: string;
+  registration?: string;
+};
+export type Screenplay = {
+  id: number;
+  project_id: number;
+  project_title: string;
+  production_type: ProductionType;
+  expected_duration: string | null;
+  elements: ScreenplayElement[];
+  title_page: ScreenplayTitlePage;
+  settings: { include_title_page?: boolean; watermark?: string; show_contd?: boolean };
+  updated_at: string;
+};
+export type ScreenplayVersion = {
+  id: number;
+  label: string;
+  source: 'autosave' | 'manual' | 'import';
+  author_id: number;
+  created_at: string;
+  elements: ScreenplayElement[];
+  title_page: ScreenplayTitlePage;
+  settings: Screenplay['settings'];
+};
 export type Suggestion = {
   id: number;
   mode: string;
@@ -259,6 +302,38 @@ export const api = {
   deleteCharacterLink: (projectId: number, linkId: number) =>
     request<void>(`/projects/${projectId}/character-links/${linkId}`, { method: 'DELETE' }),
   aiStatus: () => request<AIStatus>('/ai/status'),
+  getScreenplay: (projectId: number) => request<Screenplay>(`/projects/${projectId}/screenplay`),
+  saveScreenplay: (
+    projectId: number,
+    screenplay: Pick<Screenplay, 'elements' | 'title_page' | 'settings'> & {
+      source?: 'autosave' | 'manual' | 'import';
+      label?: string;
+      snapshot?: boolean;
+    },
+  ) =>
+    request<{ updated_at: string; element_count: number }>(`/projects/${projectId}/screenplay`, {
+      method: 'PUT',
+      body: JSON.stringify(screenplay),
+    }),
+  previewScreenplayImport: (projectId: number, text: string) =>
+    request<{ elements: ScreenplayElement[]; element_count: number }>(
+      `/projects/${projectId}/screenplay/import/preview`,
+      { method: 'POST', body: JSON.stringify({ text }) },
+    ),
+  screenplayVersions: (projectId: number) =>
+    request<ScreenplayVersion[]>(`/projects/${projectId}/screenplay/versions`),
+  restoreScreenplayVersion: (projectId: number, versionId: number) =>
+    request<{ restored_version_id: number }>(
+      `/projects/${projectId}/screenplay/versions/${versionId}/restore`,
+      { method: 'POST' },
+    ),
+  downloadFountain: async (projectId: number) => {
+    const response = await fetch(`${apiBaseUrl}/projects/${projectId}/screenplay/export/fountain`, {
+      credentials: 'include',
+    });
+    if (!response.ok) throw new Error('Could not export the Fountain file.');
+    return response.blob();
+  },
   addProjectNote: (projectId: number, note: string) =>
     request<{ id: number; note: string; created_at: string }>(`/projects/${projectId}/notes`, {
       method: 'POST',

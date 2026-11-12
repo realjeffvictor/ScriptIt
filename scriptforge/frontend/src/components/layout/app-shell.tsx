@@ -8,8 +8,8 @@ import { api, Project, User } from '@/lib/api';
 
 const stages = [
   'Story Development',
-  'Structure',
   'Screenplay',
+  'Structure',
   'Rewrites',
   'Feedback',
   'Packaging',
@@ -324,8 +324,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [authLoading, setAuthLoading] = useState(!isPublic);
   const [authError, setAuthError] = useState('');
   const [navOpen, setNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const projectId = useMemo(() => {
-    const match = pathname.match(/^\/projects\/(\d+)\/story(?:\/|$)/);
+    const match = pathname.match(/^\/projects\/(\d+)\/(?:story|screenplay)(?:\/|$)/);
     return match ? Number(match[1]) : null;
   }, [pathname]);
 
@@ -376,7 +377,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className={`app-layout ${projectId ? 'has-assistant' : ''}`}>
+    <div className={`app-layout ${projectId ? 'has-assistant' : ''} ${sidebarCollapsed ? 'nav-collapsed' : ''}`}>
       <aside className={`left-sidebar ${navOpen ? 'mobile-open' : ''}`}>
         <Link href="/dashboard" className="brand-lockup">
           <span className="brand-mark">SF</span>
@@ -391,6 +392,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           {navOpen ? '×' : '☰'}
         </button>
+        <button
+          type="button"
+          className="desktop-nav-collapse"
+          aria-expanded={!sidebarCollapsed}
+          aria-label={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+          onClick={() => setSidebarCollapsed((current) => !current)}
+        >
+          {sidebarCollapsed ? '»' : '«'}
+        </button>
         <nav className="side-nav" aria-label="Main navigation">
           <span className="nav-heading">Workspace</span>
           <Link href="/dashboard" className={pathname === '/dashboard' ? 'selected' : ''}>Overview</Link>
@@ -404,6 +414,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className={projectId ? 'selected stage-link' : 'stage-link'}
               >
                 <span className="stage-number">01</span>{stage}
+              </Link>
+            ) : index === 1 ? (
+              <Link
+                key={stage}
+                href={projectId ? `/projects/${projectId}/screenplay` : '/projects'}
+                className={pathname.includes('/screenplay') ? 'selected stage-link' : 'stage-link'}
+              >
+                <span className="stage-number">02</span>{stage}
               </Link>
             ) : (
               <span key={stage} className="stage-disabled" title="Coming in a later phase">
