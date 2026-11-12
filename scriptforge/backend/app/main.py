@@ -2,6 +2,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.phase1 import router as api_router
+from app.api.v1.feedback import router as feedback_router
+from app.api.v1.packaging import router as packaging_router
 from app.api.v1.rewrites import router as rewrites_router
 from app.api.v1.screenplay import router as screenplay_router
 from app.api.v1.structure import router as structure_router
@@ -18,7 +20,26 @@ from app.models.phase1 import (
     StoryDocumentVersion,
     User,
 )
+from app.models.feedback import (
+    FeedbackAnalysis,
+    FeedbackProposedEdit,
+    FeedbackTask,
+    ReviewAccessAttempt,
+    ReviewAssessment,
+    ReviewComment,
+    ReviewerInvitation,
+    ReviewSession,
+)
 from app.models.project import Character, Project, ProductionChecklistItem, Scene
+from app.models.packaging import (
+    ExportPackage,
+    PitchDeck,
+    PitchDocument,
+    PitchDocumentVersion,
+    ProjectPlan,
+    ProtectionChecklist,
+    QueryLetter,
+)
 from app.models.screenplay import RewriteReport, RewriteTask, Screenplay, ScreenplayVersion
 from app.models.structure import StructureVersion, StructureWorkspace
 
@@ -43,6 +64,8 @@ app.include_router(api_router)
 app.include_router(screenplay_router)
 app.include_router(structure_router)
 app.include_router(rewrites_router)
+app.include_router(feedback_router)
+app.include_router(packaging_router)
 
 
 @app.get("/")
