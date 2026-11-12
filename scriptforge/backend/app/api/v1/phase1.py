@@ -201,6 +201,9 @@ class AssistantRequest(BaseModel):
         "Continuity Checker",
         "General Chat",
         "Story Structure Consultant",
+        "Screenplay Writer",
+        "Script Doctor",
+        "Dialogue Specialist",
     ] = "Story Consultant"
     target_field: str | None = Field(default=None, max_length=100)
 

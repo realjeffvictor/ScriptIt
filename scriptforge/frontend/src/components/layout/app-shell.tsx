@@ -26,6 +26,9 @@ const modes = [
   'Continuity Checker',
   'General Chat',
   'Story Structure Consultant',
+  'Screenplay Writer',
+  'Script Doctor',
+  'Dialogue Specialist',
 ];
 
 function isPublicPath(path: string) {
@@ -501,6 +504,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className={pathname.includes('/structure') ? 'selected stage-link' : 'stage-link'}
               >
                 <span className="stage-number">03</span>{stage}
+              </Link>
+            ) : index === 3 ? (
+              <Link
+                key={stage}
+                href={projectId ? `/projects/${projectId}/rewrites` : '/projects'}
+                className={pathname.includes('/rewrites') ? 'selected stage-link' : 'stage-link'}
+              >
+                <span className="stage-number">04</span>{stage}
               </Link>
             ) : (
               <span key={stage} className="stage-disabled" title="Coming in a later phase">

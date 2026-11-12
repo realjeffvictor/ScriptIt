@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.phase1 import router as api_router
+from app.api.v1.rewrites import router as rewrites_router
 from app.api.v1.screenplay import router as screenplay_router
 from app.api.v1.structure import router as structure_router
 from app.core.config import settings
@@ -18,7 +19,7 @@ from app.models.phase1 import (
     User,
 )
 from app.models.project import Character, Project, ProductionChecklistItem, Scene
-from app.models.screenplay import Screenplay, ScreenplayVersion
+from app.models.screenplay import RewriteReport, RewriteTask, Screenplay, ScreenplayVersion
 from app.models.structure import StructureVersion, StructureWorkspace
 
 Base.metadata.create_all(bind=engine)
@@ -41,6 +42,7 @@ app.add_middleware(
 app.include_router(api_router)
 app.include_router(screenplay_router)
 app.include_router(structure_router)
+app.include_router(rewrites_router)
 
 
 @app.get("/")

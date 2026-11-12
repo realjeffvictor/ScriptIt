@@ -178,6 +178,55 @@ export type ScreenplayVersion = {
   title_page: ScreenplayTitlePage;
   settings: Screenplay['settings'];
 };
+export type RewriteRecommendation = {
+  id: string;
+  scene_number: number | null;
+  target_element_id: string | null;
+  original_passage: string;
+  category: string;
+  issue: string;
+  explanation: string;
+  suggested_alternative: string;
+  expected_improvement: string;
+  severity: 'must-fix' | 'should-fix' | 'optional';
+  recommendation_type: 'text' | 'structural';
+  applyable: boolean;
+  status: 'pending' | 'accepted' | 'dismissed' | 'fix-later';
+  applied?: boolean;
+};
+export type RewriteReport = {
+  id: number;
+  pass_name: 'Structure' | 'Character' | 'Dialogue' | 'Polish';
+  status: 'in-progress' | 'complete' | 'partial';
+  summary: {
+    strengths?: string[];
+    main_concerns?: string[];
+    priority_order?: string[];
+    chunks_completed?: number;
+    chunks_total?: number;
+    partial_error?: string;
+    rule_based?: boolean;
+    rule_based_checks?: boolean;
+    stats?: {
+      scene_count?: number;
+      word_count?: number;
+      estimated_pages?: number;
+      target_pages?: number | null;
+    };
+  };
+  recommendations: RewriteRecommendation[];
+  source_version_id: number;
+  created_at: string;
+};
+export type RewriteTask = {
+  id: number;
+  report_id: number;
+  recommendation_id: string;
+  scene_number: number | null;
+  description: string;
+  status: string;
+  created_at: string;
+};
 export type StructureBeat = {
   id: string;
   title: string;
@@ -399,6 +448,38 @@ export const api = {
     ),
   screenplayVersions: (projectId: number) =>
     request<ScreenplayVersion[]>(`/projects/${projectId}/screenplay/versions`),
+  rewriteReports: (projectId: number) =>
+    request<RewriteReport[]>(`/projects/${projectId}/rewrites/reports`),
+  rewriteTasks: (projectId: number) =>
+    request<RewriteTask[]>(`/projects/${projectId}/rewrites/tasks`),
+  analyzeRewritePass: (projectId: number, pass_name: RewriteReport['pass_name']) =>
+    request<RewriteReport>(`/projects/${projectId}/rewrites/analyze`, {
+      method: 'POST',
+      body: JSON.stringify({ pass_name }),
+    }),
+  updateRewriteRecommendation: (
+    projectId: number,
+    reportId: number,
+    recommendationId: string,
+    action: 'accepted' | 'dismissed' | 'fix-later',
+  ) =>
+    request<RewriteReport>(
+      `/projects/${projectId}/rewrites/reports/${reportId}/recommendations/${recommendationId}`,
+      { method: 'PATCH', body: JSON.stringify({ action }) },
+    ),
+  applyRewriteRecommendation: (
+    projectId: number,
+    reportId: number,
+    recommendationId: string,
+    suggested_alternative?: string,
+  ) =>
+    request<{ applied: boolean; snapshot_id: number; recommendation_id: string }>(
+      `/projects/${projectId}/rewrites/reports/${reportId}/recommendations/${recommendationId}/apply`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ suggested_alternative }),
+      },
+    ),
   getStructure: (projectId: number) =>
     request<StructureData>(`/projects/${projectId}/structure`),
   updateStructure: (projectId: number, changes: Partial<StructureData>) =>

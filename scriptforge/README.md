@@ -67,7 +67,7 @@ Set `AI_PROVIDER` to `gemini`, `anthropic`, `openrouter`, or `openai-compatible`
 - Story Development with autosaved, versioned sections and character profiles, documentary evidence status, and immutable approved Story Bible versions
 - Project-aware AI modes, streamed responses, stored suggestion decisions, and writer corrections
 
-Structure, Rewrites, Feedback, Packaging, Pre-production, Shooting Script, Shot List, Storyboard, and collaboration remain later phases.
+Structure, Feedback, Packaging, Pre-production, Shooting Script, Shot List, Storyboard, and collaboration remain later phases.
 
 ## Phase 2: Screenplay
 
@@ -75,13 +75,17 @@ Feature Film, Short Film, and Television Series projects have one private, struc
 
 The editor supports screenplay element types and keyboard flow, scene/character navigation, autosave and local recovery, manual/automatic versions, find and replace, title pages, a paginated preview, and selected-text AI suggestions. The optional AI panel receives the approved Story Bible and surrounding script context; suggestions are never applied without the writer accepting them. AI remains disabled until configured.
 
-Use **Print / Save PDF** to open the browser's print dialog and save the paginated Letter layout as a PDF. Fountain files can be imported with a preview and exported from the editor. FDX and DOCX exports, outlines, scene generation, rewrites, collaboration, and production tools are not part of this phase. Courier Prime is bundled under the SIL Open Font License in `frontend/public/fonts`.
+Use **Print / Save PDF** to open the browser's print dialog and save the paginated Letter layout as a PDF. Fountain files can be imported with a preview and exported from the editor. FDX and DOCX exports, collaboration, and production tools are not part of this phase. Courier Prime is bundled under the SIL Open Font License in `frontend/public/fonts`.
 
 ## Phase 3: Structure
 
 Structure is available after approving a Stage One Story Bible. Feature and short films can select a framework, edit and approve beat sheets, treatments, and scene outlines. Television projects have a separate season and selected-episode workspace; documentary projects use status-tagged research, interview, evidence, archive, location, narration, and sequence items. Approvals create immutable snapshots, and screenplay transfer appends headings and action placeholders only after outline approval and explicit confirmation when a script already contains text. All Structure data is stored in owner-checked database tables. Optional AI suggestions use the approved bible and remain unapplied until selected; manual templates and editing do not require AI configuration.
 
 The current Stage Three implementation is a foundational workflow: episode screenplay documents, fine-grained documentary research schemas, rich-text treatment comparison/diffing, and exhaustive AI continuity/pacing analysis are not yet available.
+
+## Phase 5: Rewrites
+
+The Rewrites workspace requires a saved First Draft snapshot. Writers can run Structure, Character, Dialogue, and Polish analyses; reports and recommendation decisions are stored as versioned records. AI reports use approved story and structure documents, project notes, and screenplay chunks. Text suggestions can be edited and applied only after an exact source-text check and a screenplay snapshot; structural recommendations become explicit rewrite tasks. If AI is unavailable, the Polish pass still provides rule-based formatting checks. Full screenplay branch editing, report PDF export, and comparison of arbitrary screenplay versions remain future work.
 
 ## Validation
 

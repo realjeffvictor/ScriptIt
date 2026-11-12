@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import DateTime, ForeignKey, Integer, JSON, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -40,3 +41,30 @@ class ScreenplayVersion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     screenplay: Mapped[Screenplay] = relationship(back_populates="versions")
+
+
+class RewriteReport(Base):
+    __tablename__ = "rewrite_reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    screenplay_id: Mapped[int] = mapped_column(ForeignKey("screenplays.id"), index=True)
+    pass_name: Mapped[str] = mapped_column(String(30), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="complete")
+    summary: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    recommendations: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    source_version_id: Mapped[int] = mapped_column(ForeignKey("screenplay_versions.id"), nullable=False)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RewriteTask(Base):
+    __tablename__ = "rewrite_tasks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    report_id: Mapped[int] = mapped_column(ForeignKey("rewrite_reports.id"), index=True)
+    recommendation_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    scene_number: Mapped[int | None] = mapped_column(Integer)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -53,6 +53,24 @@ class ProjectAssistantTests(unittest.TestCase):
         self.assertIn('"time_period": "1975"', prompt)
         self.assertIn("latest approved story bible", payload["messages"][0]["content"])
 
+    def test_screenplay_modes_are_supported(self) -> None:
+        with patch.multiple(
+            project_assistant.settings,
+            AI_API_KEY="test-key",
+            AI_BASE_URL="https://provider.test/v1",
+            AI_MODEL="test-model",
+        ):
+            with patch(
+                "app.ai.project_assistant.urlopen",
+                return_value=FakeStreamingResponse(["Suggestion: scene draft."]),
+            ) as mocked_urlopen:
+                result = list(project_assistant.stream_project_answer("Screenplay Writer", {"request": "Write a scene."}))
+
+        request = mocked_urlopen.call_args.args[0]
+        payload = json.loads(request.data)
+        self.assertEqual(result, ["Suggestion: scene draft."])
+        self.assertIn("Current mode: Screenplay Writer", payload["messages"][0]["content"])
+
     def test_missing_key_returns_explicit_configuration_error(self) -> None:
         with patch.object(project_assistant.settings, "AI_API_KEY", None):
             with self.assertRaises(HTTPException) as raised:
