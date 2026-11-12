@@ -457,8 +457,18 @@ def _comment_data(comment: ReviewComment, *, include_owner_reply: bool = False) 
         "suggested_replacement": comment.suggested_replacement,
         "status": comment.status,
         "owner_reply": comment.owner_reply if include_owner_reply and comment.owner_reply_visible else None,
-        "created_at": comment.created_at,
+        "created_at": comment.created_at.isoformat() if isinstance(comment.created_at, datetime) else comment.created_at,
     }
+
+
+def _json_default(value: Any) -> Any:
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, (set, tuple)):
+        return list(value)
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
 
 
 @router.post("/api/v1/review/comments", status_code=201)
@@ -744,14 +754,10 @@ def analyse_feedback(
     result = owner_feedback(project_id, db, user)
     comments = result["comments"]
     # Comments by the same invitation count as one source, regardless of thread replies.
-    by_reviewer: dict[int, list[dict[str, Any]]] = {}
+    by_reviewer: dict[str, list[dict[str, Any]]] = {}
     for comment in comments:
-        invitation = db.query(ReviewerInvitation).filter(
-            ReviewerInvitation.project_id == project.id,
-            ReviewerInvitation.email == comment["reviewer"] if "@" in str(comment["reviewer"]) else False,
-        ).first()
-        invitation_id = invitation.id if invitation else hash(str(comment["reviewer"]))
-        by_reviewer.setdefault(invitation_id, []).append(comment)
+        reviewer_name = str(comment.get("reviewer") or "unknown")
+        by_reviewer.setdefault(reviewer_name, []).append(comment)
     categories: dict[str, int] = {}
     for comment in comments:
         categories[comment["category"]] = categories.get(comment["category"], 0) + 1
@@ -773,6 +779,17 @@ def analyse_feedback(
             StoryBibleVersion.project_id == project.id,
         ).order_by(StoryBibleVersion.version.desc()).first()
         try:
+            payload = {
+                "project": {
+                    "genre": project.genre,
+                    "production_type": getattr(project.production_type, "value", project.production_type),
+                    "expected_duration": project.expected_duration,
+                    "production_scale": project.production_scale,
+                },
+                "approved_bible": bible.snapshot if bible else None,
+                "comments": comments,
+                "assessments": result["assessments"],
+            }
             request = create_chat_request([
                 {
                     "role": "system",
@@ -785,27 +802,22 @@ def analyse_feedback(
                         "possible_misunderstandings, priority_options."
                     ),
                 },
-                {"role": "user", "content": json.dumps({
-                    "project": {
-                        "genre": project.genre,
-                        "production_type": project.production_type.value,
-                        "expected_duration": project.expected_duration,
-                        "production_scale": project.production_scale,
-                    },
-                    "approved_bible": bible.snapshot if bible else None,
-                    "comments": comments,
-                    "assessments": result["assessments"],
-                }, ensure_ascii=False)},
+                {"role": "user", "content": json.dumps(payload, ensure_ascii=False, default=_json_default)},
             ], stream=False, temperature=0.2)
             from urllib.request import urlopen
             with urlopen(request, timeout=90) as response:
                 parsed = json.loads(response_text(json.load(response)))
             if isinstance(parsed, dict):
                 summary.update(parsed)
-        except HTTPException:
-            raise
+        except HTTPException as exc:
+            if exc.status_code in {401, 403, 503, 502}:
+                summary["ai_status"] = "unavailable"
+                summary["ai_error"] = exc.detail
+            else:
+                raise
         except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise HTTPException(status_code=502, detail="Feedback analysis failed. Retry after checking provider settings.") from exc
+            summary["ai_status"] = "unavailable"
+            summary["ai_error"] = "Feedback analysis failed. Retry after checking provider settings."
     analysis = FeedbackAnalysis(project_id=project.id, summary=summary, is_ai=body.use_ai)
     db.add(analysis)
     db.commit()
