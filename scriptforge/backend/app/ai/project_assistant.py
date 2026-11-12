@@ -15,6 +15,7 @@ MODE_GUIDANCE = {
     "Historical and Cultural Research Assistant": "Respect the provided place, period, culture, language, belief systems, and social context. Distinguish documented fact from creative assumption; flag research needs instead of inventing facts.",
     "Continuity Checker": "Compare the request against current development, approved canon, setting, timeline, and writer corrections. Name contradictions; never resolve them on the writer's behalf.",
     "General Chat": "Answer directly while respecting the writer's stated facts, boundaries, and creative authority.",
+    "Story Structure Consultant": "Focus on dramatic frameworks, progression, causality, pacing, beats, episodes, and scene architecture. Work from approved structure documents and propose alternatives without applying changes.",
 }
 
 

@@ -25,6 +25,7 @@ const modes = [
   'Historical and Cultural Research Assistant',
   'Continuity Checker',
   'General Chat',
+  'Story Structure Consultant',
 ];
 
 function isPublicPath(path: string) {
@@ -480,8 +481,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             index === 0 ? (
               <Link
                 key={stage}
-                href="/projects"
-                className={projectId ? 'selected stage-link' : 'stage-link'}
+                href={projectId ? `/projects/${projectId}/story` : '/projects'}
+                className={pathname.includes('/story') ? 'selected stage-link' : 'stage-link'}
               >
                 <span className="stage-number">01</span>{stage}
               </Link>
@@ -492,6 +493,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className={pathname.includes('/screenplay') ? 'selected stage-link' : 'stage-link'}
               >
                 <span className="stage-number">02</span>{stage}
+              </Link>
+            ) : index === 2 ? (
+              <Link
+                key={stage}
+                href={projectId ? `/projects/${projectId}/structure` : '/projects'}
+                className={pathname.includes('/structure') ? 'selected stage-link' : 'stage-link'}
+              >
+                <span className="stage-number">03</span>{stage}
               </Link>
             ) : (
               <span key={stage} className="stage-disabled" title="Coming in a later phase">

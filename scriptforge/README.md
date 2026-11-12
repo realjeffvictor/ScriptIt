@@ -77,6 +77,12 @@ The editor supports screenplay element types and keyboard flow, scene/character 
 
 Use **Print / Save PDF** to open the browser's print dialog and save the paginated Letter layout as a PDF. Fountain files can be imported with a preview and exported from the editor. FDX and DOCX exports, outlines, scene generation, rewrites, collaboration, and production tools are not part of this phase. Courier Prime is bundled under the SIL Open Font License in `frontend/public/fonts`.
 
+## Phase 3: Structure
+
+Structure is available after approving a Stage One Story Bible. Feature and short films can select a framework, edit and approve beat sheets, treatments, and scene outlines. Television projects have a separate season and selected-episode workspace; documentary projects use status-tagged research, interview, evidence, archive, location, narration, and sequence items. Approvals create immutable snapshots, and screenplay transfer appends headings and action placeholders only after outline approval and explicit confirmation when a script already contains text. All Structure data is stored in owner-checked database tables. Optional AI suggestions use the approved bible and remain unapplied until selected; manual templates and editing do not require AI configuration.
+
+The current Stage Three implementation is a foundational workflow: episode screenplay documents, fine-grained documentary research schemas, rich-text treatment comparison/diffing, and exhaustive AI continuity/pacing analysis are not yet available.
+
 ## Validation
 
 Backend unit tests:

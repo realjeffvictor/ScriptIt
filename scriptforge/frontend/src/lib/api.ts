@@ -178,6 +178,73 @@ export type ScreenplayVersion = {
   title_page: ScreenplayTitlePage;
   settings: Screenplay['settings'];
 };
+export type StructureBeat = {
+  id: string;
+  title: string;
+  description: string;
+  act: string;
+  start_page?: number;
+  end_page?: number;
+};
+export type StructureScene = {
+  id: string;
+  scene_number?: number;
+  heading: string;
+  location: string;
+  time: string;
+  characters: string[];
+  what_happens: string;
+  objective: string;
+  conflict: string;
+  emotional_development: string;
+  information_revealed: string;
+  story_change: string;
+  connection_next: string;
+  beat_id: string | null;
+  status: 'idea' | 'outlined' | 'approved';
+  screenplay_element_id?: string;
+  act?: string;
+};
+export type StructureAlternative = {
+  direction: string;
+  tradeoff: string;
+  beat_index?: number;
+  beats?: StructureBeat[];
+  text?: string;
+};
+export type StructureData = {
+  project_id: number;
+  production_type: ProductionType;
+  project: { title: string; genre?: string; genres?: string[]; duration?: string | null; setting?: string | null; period?: string | null; production_scale?: string | null };
+  bible_approved: boolean;
+  bible_version: number | null;
+  needs_review?: boolean;
+  needs_review_documents?: string[];
+  progress?: Record<string, string>;
+  frameworks?: Array<{ id: string; name: string; description: string }>;
+  framework?: string;
+  beats?: StructureBeat[];
+  beat_alternatives?: StructureAlternative[];
+  beat_status?: string;
+  treatment?: string;
+  treatment_alternatives?: StructureAlternative[];
+  treatment_status?: string;
+  scenes?: StructureScene[];
+  outline_status?: string;
+  seasons?: Array<Record<string, unknown>>;
+  episodes?: Array<Record<string, unknown>>;
+  selected_episode_id?: string | null;
+  documentary_items?: Array<Record<string, unknown>>;
+  consistency_flags?: Array<Record<string, unknown>>;
+  characters?: Array<{ id: number; name: string; role: string | null }>;
+};
+export type StructureVersion = {
+  id: number;
+  document_type: string;
+  label: string;
+  snapshot: Partial<StructureData>;
+  created_at: string;
+};
 export type Suggestion = {
   id: number;
   mode: string;
@@ -332,6 +399,34 @@ export const api = {
     ),
   screenplayVersions: (projectId: number) =>
     request<ScreenplayVersion[]>(`/projects/${projectId}/screenplay/versions`),
+  getStructure: (projectId: number) =>
+    request<StructureData>(`/projects/${projectId}/structure`),
+  updateStructure: (projectId: number, changes: Partial<StructureData>) =>
+    request<StructureData>(`/projects/${projectId}/structure`, {
+      method: 'PUT',
+      body: JSON.stringify({ changes }),
+    }),
+  approveStructure: (projectId: number, document: 'beat-sheet' | 'treatment' | 'outline' | 'season' | 'episode', override_gate = false) =>
+    request<{ version_id: number; document: string; created_at: string }>(`/projects/${projectId}/structure/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ document, override_gate }),
+    }),
+  generateStructure: (projectId: number, kind: 'beats' | 'treatments' | 'scenes' | 'season' | 'documentary' | 'analysis' | 'recommendation', episode_id?: string) =>
+    request<{ suggestion: true; kind: string; result: Record<string, unknown> }>(`/projects/${projectId}/structure/generate`, {
+      method: 'POST',
+      body: JSON.stringify({ kind, episode_id }),
+    }),
+  structureVersions: (projectId: number) =>
+    request<StructureVersion[]>(`/projects/${projectId}/structure/versions`),
+  restoreStructureVersion: (projectId: number, versionId: number) =>
+    request<{ restored_version_id: number }>(`/projects/${projectId}/structure/versions/${versionId}/restore`, {
+      method: 'POST',
+    }),
+  sendOutlineToScreenplay: (projectId: number, append: boolean) =>
+    request<{ element_count: number; scene_count: number; screenplay_id: number }>(`/projects/${projectId}/structure/send-to-screenplay`, {
+      method: 'POST',
+      body: JSON.stringify({ append }),
+    }),
   restoreScreenplayVersion: (projectId: number, versionId: number) =>
     request<{ restored_version_id: number }>(
       `/projects/${projectId}/screenplay/versions/${versionId}/restore`,

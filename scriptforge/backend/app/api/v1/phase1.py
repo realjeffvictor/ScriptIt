@@ -18,6 +18,7 @@ from app.models.phase1 import (
     StoryDocumentVersion,
 )
 from app.models.project import Character, CharacterLink, ProductionType, Project
+from app.models.structure import StructureWorkspace
 
 router = APIRouter(prefix="/api/v1", tags=["phase-1"])
 router.include_router(auth_router)
@@ -199,6 +200,7 @@ class AssistantRequest(BaseModel):
         "Historical and Cultural Research Assistant",
         "Continuity Checker",
         "General Chat",
+        "Story Structure Consultant",
     ] = "Story Consultant"
     target_field: str | None = Field(default=None, max_length=100)
 
@@ -855,6 +857,11 @@ def project_ai_chat(project_id: int, body: AssistantRequest, db: DbDep, user: Cu
         .order_by(StoryBibleVersion.version.desc())
         .first()
     )
+    structure = (
+        db.query(StructureWorkspace)
+        .filter(StructureWorkspace.project_id == project.id)
+        .first()
+    )
     context = {
         "project": _project_data(project),
         "story_development": story.sections,
@@ -864,6 +871,23 @@ def project_ai_chat(project_id: int, body: AssistantRequest, db: DbDep, user: Cu
             for item in character_links
         ],
         "latest_approved_story_bible": approved.snapshot if approved else None,
+        "approved_structure": (
+            {
+                "beat_sheet": structure.beats if structure.beat_status == "approved" else None,
+                "treatment": structure.treatment if structure.treatment_status == "approved" else None,
+                "outline": structure.scenes if structure.outline_status == "approved" else None,
+                "seasons": (
+                    [item for item in structure.seasons if item.get("status") == "approved"]
+                    if project.production_type.value == "television-series" else None
+                ),
+                "episodes": (
+                    [item for item in structure.episodes if item.get("status") == "structure-complete"]
+                    if project.production_type.value == "television-series" else None
+                ),
+                "documentary_items": structure.documentary_items if project.production_type.value == "documentary" else None,
+            }
+            if structure else None
+        ),
         "writer_corrections": [item.note for item in notes],
         "request": body.message,
     }
