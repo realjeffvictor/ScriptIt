@@ -128,7 +128,7 @@ export type StoryFieldSuggestionInput = {
   current_value: string;
   context: StoryContext;
 };
-export type AIStatus = { configured: boolean };
+export type AIStatus = { configured: boolean; missing_variable: string | null };
 export type Suggestion = {
   id: number;
   mode: string;

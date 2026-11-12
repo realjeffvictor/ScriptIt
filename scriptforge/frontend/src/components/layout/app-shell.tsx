@@ -45,6 +45,7 @@ function messageFromBody(body: string, fallback: string) {
 function AssistantPanel({ projectId }: { projectId: number }) {
   const [collapsed, setCollapsed] = useState(false);
   const [configured, setConfigured] = useState<boolean | null>(null);
+  const [missingVariable, setMissingVariable] = useState<string | null>(null);
   const [productionType, setProductionType] = useState<Project['production_type'] | null>(null);
   const [mode, setMode] = useState(modes[0]);
   const [prompt, setPrompt] = useState('');
@@ -74,6 +75,7 @@ function AssistantPanel({ projectId }: { projectId: number }) {
       .then(([status, notes, project]) => {
         if (!active) return;
         setConfigured(status.configured);
+        setMissingVariable(status.missing_variable);
         setCorrections(notes);
         setProductionType(project.production_type);
       })
@@ -208,7 +210,7 @@ function AssistantPanel({ projectId }: { projectId: number }) {
           {!configured && configured !== null && (
             <div className="ai-not-configured" role="status">
               <strong>AI not configured</strong>
-              <p>Set <code>AI_API_KEY</code> in <code>scriptforge/backend/.env</code>, then restart the API.</p>
+              <p>Set <code>{missingVariable || 'AI_API_KEY'}</code> in <code>scriptforge/backend/.env</code>, then restart the API.</p>
             </div>
           )}
           {configured === null && <p className="muted-copy">Checking AI configuration…</p>}

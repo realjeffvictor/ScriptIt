@@ -52,12 +52,12 @@ For HTTPS deployments, set `COOKIE_SECURE=true` and set `FRONTEND_URL` to the ac
 AI is optional. Without a provider key, the assistant displays **AI not configured** and does not invent a response. To enable it, set these values in `backend/.env`, then restart the API:
 
 ```env
+AI_PROVIDER=gemini
 AI_API_KEY=your-provider-key
-AI_BASE_URL=https://api.openai.com/v1
-AI_MODEL=gpt-4o-mini
+AI_MODEL=your-gemini-model
 ```
 
-The backend sends project details, current Story Development content, characters, the latest approved Story Bible, and writer corrections to the configured OpenAI-compatible chat-completions provider only when the writer submits a request. Responses stream into a visibly marked suggestion. Accept, edit, or dismiss is an explicit writer action.
+Set `AI_PROVIDER` to `gemini`, `anthropic`, `openrouter`, or `openai-compatible` for the matching provider. For a custom OpenAI-compatible service, also set `AI_BASE_URL` to its API base URL. The API key remains in the backend environment and is never sent to the frontend. The backend sends project details, current Story Development content, characters, the latest approved Story Bible, and writer corrections to the configured provider only when the writer submits a request. Responses stream into a visibly marked suggestion. Accept, edit, or dismiss is an explicit writer action.
 
 ## Phase 1 scope
 

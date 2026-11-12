@@ -10,8 +10,9 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
     DATABASE_URL: str = "sqlite:///./scriptforge.db"
     SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(48))
+    AI_PROVIDER: str = "openai-compatible"
     AI_API_KEY: str | None = None
-    AI_BASE_URL: str = "https://api.openai.com/v1"
+    AI_BASE_URL: str | None = None
     AI_MODEL: str = "gpt-4o-mini"
     AI_TIMEOUT_SECONDS: int = Field(default=45, ge=1, le=180)
     FRONTEND_URL: str = "http://localhost:3000"

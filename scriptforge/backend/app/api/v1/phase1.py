@@ -414,9 +414,10 @@ def health_check():
 
 @router.get("/ai/status")
 def ai_status():
-    from app.core.config import settings
+    from app.ai.provider import missing_configuration_variable
 
-    return {"configured": bool(settings.AI_API_KEY)}
+    missing_variable = missing_configuration_variable()
+    return {"configured": missing_variable is None, "missing_variable": missing_variable}
 
 
 @router.get("/projects", response_model=list[ProjectRead])

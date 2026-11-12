@@ -1,11 +1,12 @@
 import json
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import urlopen
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.ai.provider import create_chat_request, response_text
 from app.core.config import settings
 
 
@@ -88,35 +89,12 @@ class CharacterOptionsResponse(BaseModel):
 
 
 def _request_options(system_prompt: str, user_context: dict[str, Any]) -> str:
-    if not settings.AI_API_KEY:
-        raise HTTPException(
-            status_code=503,
-            detail="AI suggestions are not configured. Set AI_API_KEY on the backend.",
-        )
-
-    url = f"{settings.AI_BASE_URL.rstrip('/')}/chat/completions"
-    payload = json.dumps(
-        {
-            "model": settings.AI_MODEL,
-            "temperature": 0.8,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {
-                    "role": "user",
-                    "content": json.dumps(user_context, ensure_ascii=False),
-                },
-            ],
-        }
-    ).encode("utf-8")
-    request = Request(
-        url,
-        data=payload,
-        headers={
-            "Authorization": f"Bearer {settings.AI_API_KEY}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-        method="POST",
+    request = create_chat_request(
+        [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": json.dumps(user_context, ensure_ascii=False)},
+        ],
+        temperature=0.8,
     )
 
     try:
@@ -137,7 +115,7 @@ def _request_options(system_prompt: str, user_context: dict[str, Any]) -> str:
         raise HTTPException(status_code=502, detail="The AI provider response was too large.")
     try:
         provider_response = json.loads(response_body)
-        content = provider_response["choices"][0]["message"]["content"]
+        content = response_text(provider_response)
     except (json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
         raise HTTPException(
             status_code=502,
