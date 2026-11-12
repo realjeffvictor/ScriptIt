@@ -1,15 +1,26 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1.phase1 import router as api_router
 from app.api.v1.feedback import router as feedback_router
 from app.api.v1.packaging import router as packaging_router
+from app.api.v1.phase1 import router as api_router
+from app.api.v1.preproduction import router as preproduction_router
 from app.api.v1.rewrites import router as rewrites_router
 from app.api.v1.screenplay import router as screenplay_router
 from app.api.v1.structure import router as structure_router
 from app.core.config import settings
 from app.database.base import Base
 from app.database.connection import engine, migrate_existing_schema
+from app.models.feedback import (
+    FeedbackAnalysis,
+    FeedbackProposedEdit,
+    FeedbackTask,
+    ReviewAccessAttempt,
+    ReviewAssessment,
+    ReviewComment,
+    ReviewerInvitation,
+    ReviewSession,
+)
 from app.models.phase1 import (
     AISuggestion,
     ActivityLog,
@@ -20,15 +31,12 @@ from app.models.phase1 import (
     StoryDocumentVersion,
     User,
 )
-from app.models.feedback import (
-    FeedbackAnalysis,
-    FeedbackProposedEdit,
-    FeedbackTask,
-    ReviewAccessAttempt,
-    ReviewAssessment,
-    ReviewComment,
-    ReviewerInvitation,
-    ReviewSession,
+from app.models.preproduction import (
+    ProductionActivityLog,
+    ProductionBreakdownScene,
+    ProductionComment,
+    ProductionInvitation,
+    ProductionTeamMember,
 )
 from app.models.project import Character, Project, ProductionChecklistItem, Scene
 from app.models.packaging import (
@@ -66,6 +74,7 @@ app.include_router(structure_router)
 app.include_router(rewrites_router)
 app.include_router(feedback_router)
 app.include_router(packaging_router)
+app.include_router(preproduction_router)
 
 
 @app.get("/")
