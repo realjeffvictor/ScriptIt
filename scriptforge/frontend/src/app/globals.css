@@ -770,6 +770,17 @@ h2 { letter-spacing: -.025em; }
   grid-template-columns: 248px minmax(0, 1fr);
   min-height: 100vh;
 }
+.app-layout.focus-mode {
+  display: block;
+  min-height: 100vh;
+}
+.app-layout.focus-mode .left-sidebar,
+.app-layout.focus-mode .assistant-panel {
+  display: none !important;
+}
+.app-layout.focus-mode .main-workspace {
+  min-height: 100vh;
+}
 .app-layout.has-assistant { grid-template-columns: 248px minmax(0, 1fr) 350px; }
 .left-sidebar {
   position: sticky;

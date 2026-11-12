@@ -67,7 +67,15 @@ Set `AI_PROVIDER` to `gemini`, `anthropic`, `openrouter`, or `openai-compatible`
 - Story Development with autosaved, versioned sections and character profiles, documentary evidence status, and immutable approved Story Bible versions
 - Project-aware AI modes, streamed responses, stored suggestion decisions, and writer corrections
 
-Structure, Screenplay, Rewrites, Feedback, Packaging, Pre-production, Shooting Script, Shot List, Storyboard, collaboration, and exports are not implemented in Phase 1; navigation marks later stages as coming in a later phase.
+Structure, Rewrites, Feedback, Packaging, Pre-production, Shooting Script, Shot List, Storyboard, and collaboration remain later phases.
+
+## Phase 2: Screenplay
+
+Feature Film, Short Film, and Television Series projects have one private, structured screenplay per project. Documentary projects can use the editor with a notice that a documentary narration/scene-script mode is planned. Screenplay elements and version snapshots are stored in the database, and every screenplay API read/write checks project ownership.
+
+The editor supports screenplay element types and keyboard flow, scene/character navigation, autosave and local recovery, manual/automatic versions, find and replace, title pages, a paginated preview, and selected-text AI suggestions. The optional AI panel receives the approved Story Bible and surrounding script context; suggestions are never applied without the writer accepting them. AI remains disabled until configured.
+
+Use **Print / Save PDF** to open the browser's print dialog and save the paginated Letter layout as a PDF. Fountain files can be imported with a preview and exported from the editor. FDX and DOCX exports, outlines, scene generation, rewrites, collaboration, and production tools are not part of this phase. Courier Prime is bundled under the SIL Open Font License in `frontend/public/fonts`.
 
 ## Validation
 

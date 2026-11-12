@@ -5,6 +5,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.exc import IntegrityError
 
 from app.core.auth import CurrentUserDep, DbDep
 from app.models.project import Project, ProductionType
@@ -83,7 +84,13 @@ def _screenplay(db: DbDep, project: Project) -> Screenplay:
     if screenplay is None:
         screenplay = _empty_screenplay(project)
         db.add(screenplay)
-        db.flush()
+        try:
+            db.flush()
+        except IntegrityError:
+            db.rollback()
+            screenplay = db.query(Screenplay).filter(Screenplay.project_id == project.id).first()
+            if screenplay is None:
+                raise
     return screenplay
 
 
@@ -190,6 +197,7 @@ def restore_version(project_id: int, version_id: int, db: DbDep, user: CurrentUs
     screenplay.elements = version.elements
     screenplay.title_page = version.title_page
     screenplay.settings = version.settings
+    _version(db, screenplay, user.id, "manual", f"Restored from: {version.label}")
     db.commit()
     return {"restored_version_id": version.id}
 
@@ -197,8 +205,8 @@ def restore_version(project_id: int, version_id: int, db: DbDep, user: CurrentUs
 @router.post("/import/preview")
 def preview_import(project_id: int, body: ImportPreviewRequest, db: DbDep, user: CurrentUserDep):
     _owned_project(db, project_id, user)
-    elements = parse_script_text(body.text)
-    return {"elements": elements, "element_count": len(elements)}
+    title_page, elements = parse_script_text(body.text)
+    return {"elements": elements, "title_page": title_page, "element_count": len(elements)}
 
 
 @router.get("/export/fountain")
@@ -218,26 +226,66 @@ def _safe_filename(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "-", value).strip("-") or "screenplay"
 
 
-def parse_script_text(text: str) -> list[dict[str, str]]:
+def parse_script_text(text: str) -> tuple[dict[str, str], list[dict[str, str]]]:
+    title_fields = {
+        "title": "title",
+        "credit": "credit",
+        "author": "author",
+        "draft date": "draft_date",
+        "contact": "contact",
+        "email": "email",
+        "phone": "phone",
+        "address": "address",
+        "wga": "registration",
+        "registration": "registration",
+    }
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    title_page: dict[str, str] = {}
+    first_content_line = 0
+    in_title_page = True
+    for index, raw_line in enumerate(lines):
+        line = raw_line.strip()
+        if not line and in_title_page:
+            first_content_line = index + 1
+            continue
+        match = re.match(r"^([^:]+):\s*(.*)$", line)
+        key = match.group(1).strip().lower() if match else ""
+        if in_title_page and match and key in title_fields:
+            title_page[title_fields[key]] = match.group(2).strip()
+            first_content_line = index + 1
+            continue
+        if line:
+            in_title_page = False
+            first_content_line = index
+            break
+
     elements: list[dict[str, str]] = []
     previous_type = "action"
-    for raw_line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+    for raw_line in lines[first_content_line:]:
         line = raw_line.strip()
         if not line:
             continue
         upper = line.upper()
         if line == "===":
-            kind = "scene_heading"
+            kind, line = "page_break", ""
+        elif line.startswith(".") and SCENE_PREFIX.match(line[1:]):
+            kind, line = "scene_heading", line[1:].upper()
+        elif line.startswith("@"):
+            kind, line = "character", line[1:].upper()
+        elif line.startswith("!") and line[1:].strip():
+            kind, line = "shot", line[1:].strip()
+        elif line.startswith(">") and line.endswith("<"):
+            kind, line = "centered_text", line[1:-1].strip()
+        elif line.startswith(">"):
+            kind, line = "transition", line[1:].strip().upper()
         elif SCENE_PREFIX.match(upper):
             kind, line = "scene_heading", upper
-        elif upper in TRANSITIONS:
+        elif upper in TRANSITIONS or upper.startswith(("CUT TO:", "FADE IN:", "FADE OUT.", "DISSOLVE TO:", "SMASH CUT TO:")):
             kind, line = "transition", upper
         elif line.startswith("(") and line.endswith(")"):
             kind = "parenthetical"
             line = f"({line[1:-1].lower()})"
-        elif line.startswith(".") and line.endswith("."):
-            kind, line = "centered_text", line.strip(".")
-        elif re.fullmatch(r"[A-Z][A-Z0-9 .()'\-]{0,40}", line) and not line.endswith(":"):
+        elif re.fullmatch(r"[A-Z][A-Z0-9 .()'\-]{0,60}", line) and not line.endswith(":"):
             kind, line = "character", upper
         elif previous_type in {"character", "parenthetical", "dialogue"}:
             kind = "dialogue"
@@ -245,15 +293,26 @@ def parse_script_text(text: str) -> list[dict[str, str]]:
             kind = "action"
         elements.append({"id": str(uuid.uuid4()), "type": kind, "text": line})
         previous_type = kind
-    return elements
+    return title_page, elements
 
 
 def elements_to_fountain(elements: list[dict[str, str]], title_page: dict[str, str]) -> str:
     lines: list[str] = []
-    for key in ("title", "credit", "author", "draft_date", "contact"):
+    fields = (
+        ("title", "Title"),
+        ("credit", "Credit"),
+        ("author", "Author"),
+        ("draft_date", "Draft date"),
+        ("contact", "Contact"),
+        ("email", "Email"),
+        ("phone", "Phone"),
+        ("address", "Address"),
+        ("registration", "WGA"),
+    )
+    for key, label in fields:
         value = title_page.get(key)
         if value:
-            lines.extend([f"{key}: {value}", ""])
+            lines.extend([f"{label}: {value}", ""])
     if lines:
         lines.append("")
     for item in elements:
@@ -261,7 +320,7 @@ def elements_to_fountain(elements: list[dict[str, str]], title_page: dict[str, s
         if kind == "scene_heading":
             lines.extend(["", text.upper(), ""])
         elif kind == "character":
-            lines.extend(["", text.upper()])
+            lines.extend(["", f"@{text.upper()}"])
         elif kind == "dialogue":
             lines.extend([text, ""])
         elif kind == "parenthetical":

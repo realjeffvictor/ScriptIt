@@ -81,16 +81,28 @@ class ScreenplayAPITests(unittest.TestCase):
         versions = list_versions(self.project_id, self.db, self.user)
         self.assertEqual(versions[0]["label"], "First draft")
         restore_version(self.project_id, versions[0]["id"], self.db, self.user)
+        restored_versions = list_versions(self.project_id, self.db, self.user)
+        self.assertEqual(restored_versions[0]["label"], "Restored from: First draft")
+        self.assertIn("Before restoring: First draft", [item["label"] for item in restored_versions])
+        self.assertIn("First draft", [item["label"] for item in restored_versions])
         fountain = export_fountain(self.project_id, self.db, self.user)
         self.assertIn("INT. HOUSE - DAY", fountain.body.decode())
 
         preview = preview_import(
             self.project_id,
-            ImportPreviewRequest(text="EXT. ROAD - NIGHT\nA car stops."),
+            ImportPreviewRequest(text=(
+                "Title: Road Home\nAuthor: Writer Name\n\n"
+                "EXT. ROAD - NIGHT\nA car stops.\n\n@MARA\n(quietly)\nWait.\n\n> CUT TO:"
+            )),
             self.db,
             self.user,
         )
-        self.assertEqual([item["type"] for item in preview["elements"]], ["scene_heading", "action"])
+        self.assertEqual(preview["title_page"]["title"], "Road Home")
+        self.assertEqual(preview["title_page"]["author"], "Writer Name")
+        self.assertEqual(
+            [item["type"] for item in preview["elements"]],
+            ["scene_heading", "action", "character", "parenthetical", "dialogue", "transition"],
+        )
 
     def test_other_owner_cannot_read_the_screenplay(self) -> None:
         other_user = User(id=self.user_id + 1, name="Other", email="other@example.test", password_hash="test")

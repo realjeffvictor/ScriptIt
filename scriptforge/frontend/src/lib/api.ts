@@ -140,6 +140,12 @@ export type ScreenplayElementType =
   | 'centered_text'
   | 'page_break';
 export type ScreenplayElement = { id: string; type: ScreenplayElementType; text: string };
+export type ScreenplaySelectionTarget = {
+  element_id: string;
+  start: number;
+  end: number;
+  text: string;
+};
 export type ScreenplayTitlePage = {
   title?: string;
   credit?: string;
@@ -316,7 +322,11 @@ export const api = {
       body: JSON.stringify(screenplay),
     }),
   previewScreenplayImport: (projectId: number, text: string) =>
-    request<{ elements: ScreenplayElement[]; element_count: number }>(
+    request<{
+      elements: ScreenplayElement[];
+      title_page: ScreenplayTitlePage;
+      element_count: number;
+    }>(
       `/projects/${projectId}/screenplay/import/preview`,
       { method: 'POST', body: JSON.stringify({ text }) },
     ),

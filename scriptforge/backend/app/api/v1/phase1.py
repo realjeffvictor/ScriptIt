@@ -923,9 +923,9 @@ def update_suggestion(
         raise HTTPException(status_code=409, detail="This suggestion has already been resolved.")
     updated_story = None
     if body.action in ("accepted", "edited"):
-        text = (body.text if body.action == "edited" else suggestion.response) or ""
-        if body.action == "edited" and not text.strip():
-            raise HTTPException(status_code=422, detail="Edited suggestion cannot be blank.")
+        text = (body.text if body.text is not None else suggestion.response) or ""
+        if not text.strip():
+            raise HTTPException(status_code=422, detail="Suggestion cannot be blank.")
         target_field = body.target_field or suggestion.target_field
         if target_field:
             story = get_story_document(db, project)

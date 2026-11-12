@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
-import { api, Project, User } from '@/lib/api';
+import { api, Project, ScreenplaySelectionTarget, User } from '@/lib/api';
 
 const stages = [
   'Story Development',
@@ -42,6 +42,16 @@ function messageFromBody(body: string, fallback: string) {
   }
 }
 
+function screenplayAlternatives(response: string) {
+  const markers = Array.from(response.matchAll(/Alternative\s+\d+\s*:/gi));
+  if (!markers.length) return [response.trim()];
+  return markers.slice(0, 3).map((marker, index) => {
+    const start = (marker.index ?? 0) + marker[0].length;
+    const end = markers[index + 1]?.index ?? response.length;
+    return response.slice(start, end).trim();
+  }).filter(Boolean);
+}
+
 function AssistantPanel({ projectId }: { projectId: number }) {
   const [collapsed, setCollapsed] = useState(false);
   const [configured, setConfigured] = useState<boolean | null>(null);
@@ -56,6 +66,8 @@ function AssistantPanel({ projectId }: { projectId: number }) {
   const [suggestionId, setSuggestionId] = useState<number | null>(null);
   const [editedText, setEditedText] = useState('');
   const [editing, setEditing] = useState(false);
+  const [editingAlternative, setEditingAlternative] = useState<number | null>(null);
+  const [screenplayTarget, setScreenplayTarget] = useState<ScreenplaySelectionTarget | null>(null);
   const [loading, setLoading] = useState(false);
   const [savingCorrection, setSavingCorrection] = useState(false);
   const [error, setError] = useState('');
@@ -65,9 +77,15 @@ function AssistantPanel({ projectId }: { projectId: number }) {
   useEffect(() => {
     let active = true;
     function handlePrompt(event: Event) {
-      const request = event as CustomEvent<{ message?: string; targetField?: string }>;
+      const request = event as CustomEvent<{
+        message?: string;
+        targetField?: string;
+        screenplayTarget?: ScreenplaySelectionTarget;
+      }>;
       setPrompt(request.detail.message || '');
       setTargetField(request.detail.targetField || '');
+      setScreenplayTarget(request.detail.screenplayTarget ?? null);
+      setEditingAlternative(null);
       setCollapsed(false);
     }
     window.addEventListener('scriptforge:assistant-prompt', handlePrompt);
@@ -154,7 +172,7 @@ function AssistantPanel({ projectId }: { projectId: number }) {
     }
   }
 
-  async function resolveSuggestion(action: 'accepted' | 'edited' | 'dismissed') {
+  async function resolveSuggestion(action: 'accepted' | 'edited' | 'dismissed', chosenText?: string) {
     if (!suggestionId) return;
     setError('');
     try {
@@ -162,14 +180,21 @@ function AssistantPanel({ projectId }: { projectId: number }) {
         projectId,
         suggestionId,
         action,
-        action === 'edited' ? editedText : undefined,
+        chosenText ?? (action === 'edited' ? editedText : undefined),
         targetField || null,
       );
       if (result.story) {
         window.dispatchEvent(new CustomEvent('scriptforge:story-update', { detail: result.story }));
       }
+      if (action !== 'dismissed' && screenplayTarget) {
+        window.dispatchEvent(new CustomEvent('scriptforge:screenplay-suggestion-accepted', {
+          detail: { target: screenplayTarget, text: chosenText ?? editedText },
+        }));
+      }
       setNotice(action === 'dismissed' ? 'Suggestion dismissed.' : 'Your choice has been saved.');
       setSuggestionId(null);
+      setScreenplayTarget(null);
+      setEditingAlternative(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Suggestion could not be saved.');
     }
@@ -258,7 +283,43 @@ function AssistantPanel({ projectId }: { projectId: number }) {
               {loading ? 'Thinking…' : error && prompt.trim() ? 'Retry request' : 'Ask the assistant'}
             </button>
           </form>
-          {(streamText || loading) && (
+          {(streamText || loading) && (screenplayTarget && suggestionId ? (
+            <div aria-live="polite">
+              {screenplayAlternatives(streamText).map((alternative, index) => (
+                <article className="suggestion-card" key={`${suggestionId}-${index}`}>
+                  <span className="suggestion-label">Suggestion {index + 1} · not applied</span>
+                  {editingAlternative === index ? (
+                    <textarea
+                      aria-label={`Edit suggestion ${index + 1}`}
+                      value={editedText}
+                      onChange={(event) => setEditedText(event.target.value)}
+                    />
+                  ) : <p>{alternative}</p>}
+                  <div className="assistant-actions">
+                    <button type="button" className="secondary-button" onClick={() => {
+                      if (editingAlternative === index) {
+                        setEditingAlternative(null);
+                      } else {
+                        setEditedText(alternative);
+                        setEditingAlternative(index);
+                      }
+                    }}>{editingAlternative === index ? 'Cancel edit' : 'Edit'}</button>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => void resolveSuggestion(
+                        editingAlternative === index ? 'edited' : 'accepted',
+                        editingAlternative === index ? editedText : alternative,
+                      )}
+                    >Accept</button>
+                    <button type="button" className="text-button" onClick={() => void resolveSuggestion('dismissed')}>
+                      Dismiss
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
             <article className="suggestion-card" aria-live="polite">
               <span className="suggestion-label">Suggestion · not applied</span>
               <p>{streamText || 'Waiting for the assistant…'}</p>
@@ -285,7 +346,7 @@ function AssistantPanel({ projectId }: { projectId: number }) {
                 </>
               )}
             </article>
-          )}
+          ))}
           {error && <p className="form-error" role="alert">{error}</p>}
           {notice && <p className="form-success" role="status">{notice}</p>}
           <details className="correction-details">
@@ -325,10 +386,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [authError, setAuthError] = useState('');
   const [navOpen, setNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const projectId = useMemo(() => {
     const match = pathname.match(/^\/projects\/(\d+)\/(?:story|screenplay)(?:\/|$)/);
     return match ? Number(match[1]) : null;
   }, [pathname]);
+
+  useEffect(() => {
+    function handleFocusMode(event: Event) {
+      setFocusMode((event as CustomEvent<{ active: boolean }>).detail.active);
+    }
+    window.addEventListener('scriptforge:focus-mode', handleFocusMode);
+    return () => window.removeEventListener('scriptforge:focus-mode', handleFocusMode);
+  }, []);
 
   useEffect(() => {
     if (isPublic) {
@@ -377,7 +447,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className={`app-layout ${projectId ? 'has-assistant' : ''} ${sidebarCollapsed ? 'nav-collapsed' : ''}`}>
+    <div className={`app-layout ${projectId ? 'has-assistant' : ''} ${sidebarCollapsed ? 'nav-collapsed' : ''} ${focusMode ? 'focus-mode' : ''}`}>
       <aside className={`left-sidebar ${navOpen ? 'mobile-open' : ''}`}>
         <Link href="/dashboard" className="brand-lockup">
           <span className="brand-mark">SF</span>

@@ -1,9 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { ChangeEvent, CSSProperties, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, CSSProperties, KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { api, Screenplay, ScreenplayElement, ScreenplayElementType, ScreenplayVersion, StoryDocument } from '@/lib/api';
+import {
+  api,
+  Screenplay,
+  ScreenplayElement,
+  ScreenplayElementType,
+  ScreenplaySelectionTarget,
+  ScreenplayVersion,
+  StoryDocument,
+} from '@/lib/api';
 
 import styles from './screenplay.module.css';
 
@@ -23,10 +31,60 @@ const shortcuts: ScreenplayElementType[] = [
 ];
 const times = ['DAY', 'NIGHT', 'DAWN', 'DUSK', 'MORNING', 'EVENING', 'CONTINUOUS', 'LATER'];
 const transitions = ['CUT TO:', 'FADE IN:', 'FADE OUT.', 'DISSOLVE TO:', 'SMASH CUT TO:'];
+const PAGE_LINES = 54;
 
 type Props = { params: { projectId: string } };
 type ViewMode = 'edit' | 'preview';
 type EditorSnapshot = Pick<Screenplay, 'elements' | 'title_page' | 'settings'>;
+type LocalDraft = EditorSnapshot & { saved_at: number };
+
+function localDraftKey(projectId: number) {
+  return `scriptforge:screenplay:${projectId}`;
+}
+
+function readLocalDraft(projectId: number): LocalDraft | null {
+  try {
+    const stored = window.localStorage.getItem(localDraftKey(projectId));
+    if (!stored) return null;
+    const parsed: unknown = JSON.parse(stored);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const value = parsed as Record<string, unknown>;
+    const isElement = (element: unknown): element is ScreenplayElement => {
+      if (!element || typeof element !== 'object') return false;
+      const item = element as Record<string, unknown>;
+      return typeof item.id === 'string'
+        && typeof item.text === 'string'
+        && typeof item.type === 'string'
+        && ['scene_heading', 'action', 'character', 'dialogue', 'parenthetical', 'transition', 'shot', 'centered_text', 'page_break'].includes(item.type);
+    };
+    const titlePage = value.title_page;
+    const settings = value.settings;
+    if (!Array.isArray(value.elements) || !value.elements.every(isElement)
+      || !titlePage || typeof titlePage !== 'object' || Array.isArray(titlePage)
+      || !Object.values(titlePage).every((item) => typeof item === 'string')
+      || !settings || typeof settings !== 'object' || Array.isArray(settings)
+      || !Object.values(settings).every((item) => typeof item === 'boolean' || typeof item === 'string')
+      || typeof value.saved_at !== 'number') {
+      return null;
+    }
+    return {
+      elements: value.elements,
+      title_page: titlePage as Screenplay['title_page'],
+      settings: settings as Screenplay['settings'],
+      saved_at: value.saved_at,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalDraft(projectId: number, draft: EditorSnapshot, onError: (message: string) => void) {
+  try {
+    window.localStorage.setItem(localDraftKey(projectId), JSON.stringify({ ...draft, saved_at: Date.now() }));
+  } catch {
+    onError('A local recovery copy could not be saved. Check available browser storage.');
+  }
+}
 
 function makeElement(type: ScreenplayElementType, text = ''): ScreenplayElement {
   return { id: crypto.randomUUID(), type, text };
@@ -47,8 +105,8 @@ function wordsIn(elements: ScreenplayElement[]) {
 
 function estimateElementLines(element: ScreenplayElement) {
   const width = element.type === 'dialogue' ? 35
-    : element.type === 'parenthetical' ? 28
-      : element.type === 'character' || element.type === 'transition' ? 32
+    : element.type === 'parenthetical' ? 30
+      : element.type === 'character' ? 30
         : 60;
   const lines = element.text.split('\n').reduce((total, row) => total + Math.max(1, Math.ceil(row.length / width)), 0);
   return element.type === 'page_break' ? 55 : lines + 1;
@@ -71,7 +129,7 @@ function wrapWords(text: string, width: number) {
   return rows;
 }
 
-function paginate(elements: ScreenplayElement[]) {
+function paginate(elements: ScreenplayElement[], showContd: boolean) {
   const pages: ScreenplayElement[][] = [[]];
   let used = 0;
   for (let index = 0; index < elements.length; index += 1) {
@@ -83,14 +141,15 @@ function paginate(elements: ScreenplayElement[]) {
     }
     if (element.type === 'dialogue') {
       let remainingLines = wrapWords(element.text, 35);
-      if (remainingLines.length + 1 <= 55 - used) {
+      if (remainingLines.length + 1 <= PAGE_LINES - used) {
         pages[pages.length - 1].push(element);
         used += estimateElementLines(element);
         continue;
       }
       const previousSpeaker = [...elements.slice(0, index)].reverse().find((item) => item.type === 'character');
       while (remainingLines.length) {
-        let capacity = 55 - used - 1;
+        const markerLines = showContd ? 1 : 0;
+        let capacity = PAGE_LINES - used - markerLines - 1;
         if (capacity < 1) {
           pages.push([]);
           used = 0;
@@ -99,19 +158,19 @@ function paginate(elements: ScreenplayElement[]) {
             const continuedSpeaker = {
               ...previousSpeaker,
               id: `${previousSpeaker.id}-continued-${index}-${pages.length}`,
-              text: `${speakerName} (CONT'D)`,
+              text: `${speakerName}${showContd ? " (CONT'D)" : ''}`,
             };
             pages[pages.length - 1].push(continuedSpeaker);
             used = estimateElementLines(continuedSpeaker);
           }
-          capacity = 55 - used - 1;
+          capacity = PAGE_LINES - used - markerLines - 1;
         }
-        const willSplit = remainingLines.length + 1 > 55 - used;
+        const willSplit = remainingLines.length + 1 > PAGE_LINES - used;
         const part = remainingLines.splice(0, willSplit ? Math.max(1, capacity) : remainingLines.length);
         const continues = remainingLines.length > 0;
-        const text = `${part.join('\n')}${continues ? '\n(MORE)' : ''}`;
+        const text = `${part.join('\n')}${continues && showContd ? '\n(MORE)' : ''}`;
         pages[pages.length - 1].push({ ...element, text });
-        used += part.length + (continues ? 2 : 1);
+        used += part.length + (continues && showContd ? 2 : 1);
         if (continues) {
           pages.push([]);
           used = 0;
@@ -120,7 +179,7 @@ function paginate(elements: ScreenplayElement[]) {
             const continuedSpeaker = {
               ...previousSpeaker,
               id: `${previousSpeaker.id}-continued-${index}-${pages.length}`,
-              text: `${speakerName} (CONT'D)`,
+              text: `${speakerName}${showContd ? " (CONT'D)" : ''}`,
             };
             pages[pages.length - 1].push(continuedSpeaker);
             used = estimateElementLines(continuedSpeaker);
@@ -132,8 +191,8 @@ function paginate(elements: ScreenplayElement[]) {
     const lines = estimateElementLines(element);
     const next = elements[index + 1];
     const keepWithNext = element.type === 'scene_heading' || element.type === 'character';
-    const required = lines + (keepWithNext && next ? 2 : 0);
-    if (used && used + required > 55) {
+    const required = lines + (keepWithNext && next ? (element.type === 'character' ? 3 : 2) : 0);
+    if (used && used + required > PAGE_LINES) {
       pages.push([]);
       used = 0;
     }
@@ -172,15 +231,19 @@ export default function ScreenplayEditorPage({ params }: Props) {
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [importText, setImportText] = useState('');
   const [importPreview, setImportPreview] = useState<ScreenplayElement[] | null>(null);
+  const [importTitlePage, setImportTitlePage] = useState<Screenplay['title_page'] | null>(null);
   const [selectedText, setSelectedText] = useState('');
+  const [selectionTarget, setSelectionTarget] = useState<ScreenplaySelectionTarget | null>(null);
   const [draggedScene, setDraggedScene] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('Loading screenplay…');
   const [activeElementId, setActiveElementId] = useState<string | null>(null);
   const [pageZoom, setPageZoom] = useState(1);
   const editorColumnRef = useRef<HTMLElement>(null);
   const textareas = useRef(new Map<string, HTMLTextAreaElement>());
+  const pendingFocus = useRef<{ id: string; atEnd: boolean } | null>(null);
   const undoStack = useRef<EditorSnapshot[]>([]);
   const redoStack = useRef<EditorSnapshot[]>([]);
+  const continuationCandidates = useRef(new Set<string>());
   const scriptRef = useRef<Screenplay | null>(null);
   const lastSnapshot = useRef('');
   const lastEditAt = useRef(0);
@@ -195,11 +258,54 @@ export default function ScreenplayEditorPage({ params }: Props) {
     if (undoStack.current.length > 500) undoStack.current.shift();
     redoStack.current = [];
     const next = mutate(current);
+    writeLocalDraft(projectId, next, setError);
     scriptRef.current = next;
     setScript(next);
-  }, []);
+  }, [projectId]);
+
+  useEffect(() => {
+    function acceptScreenplaySuggestion(event: Event) {
+      const { target, text } = (event as CustomEvent<{
+        target: ScreenplaySelectionTarget;
+        text: string;
+      }>).detail;
+      const current = scriptRef.current;
+      const element = current?.elements.find((item) => item.id === target.element_id);
+      if (!current || !element || element.text.slice(target.start, target.end) !== target.text) {
+        setError('The selected text changed while the suggestion was being prepared. Select it again before applying.');
+        return;
+      }
+      updateScript((latest) => ({
+        ...latest,
+        elements: latest.elements.map((item) => item.id === target.element_id
+          ? {
+            ...item,
+            text: normalizedText(
+              item.type,
+              `${item.text.slice(0, target.start)}${text}${item.text.slice(target.end)}`,
+            ),
+          }
+          : item),
+      }));
+      setSelectedText('');
+      setSelectionTarget(null);
+      focusElement(target.element_id);
+    }
+    window.addEventListener('scriptforge:screenplay-suggestion-accepted', acceptScreenplaySuggestion);
+    return () => window.removeEventListener('scriptforge:screenplay-suggestion-accepted', acceptScreenplaySuggestion);
+  }, [updateScript]);
 
   scriptRef.current = script;
+  useLayoutEffect(() => {
+    const request = pendingFocus.current;
+    if (!request) return;
+    const target = textareas.current.get(request.id);
+    if (!target) return;
+    target.focus();
+    if (request.atEnd) target.setSelectionRange(target.value.length, target.value.length);
+    pendingFocus.current = null;
+  }, [script]);
+
   const persist = useCallback(async (
     source: 'autosave' | 'manual' | 'import' = 'autosave',
     label?: string,
@@ -217,8 +323,19 @@ export default function ScreenplayEditorPage({ params }: Props) {
         label,
         snapshot,
       });
-      setAnnouncement('Saved');
-      lastSnapshot.current = JSON.stringify([current.elements, current.title_page, current.settings]);
+      const savedSnapshot = JSON.stringify([current.elements, current.title_page, current.settings]);
+      lastSnapshot.current = savedSnapshot;
+      const draft = readLocalDraft(projectId);
+      if (draft && JSON.stringify([draft.elements, draft.title_page, draft.settings]) === savedSnapshot) {
+        window.localStorage.removeItem(localDraftKey(projectId));
+      }
+      if (JSON.stringify([
+        scriptRef.current?.elements,
+        scriptRef.current?.title_page,
+        scriptRef.current?.settings,
+      ]) === savedSnapshot) {
+        setAnnouncement('Saved');
+      }
       if (source !== 'autosave' || snapshot) setVersions(await api.screenplayVersions(projectId));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not save screenplay.');
@@ -233,15 +350,23 @@ export default function ScreenplayEditorPage({ params }: Props) {
     Promise.all([api.getScreenplay(projectId), api.getStory(projectId), api.screenplayVersions(projectId)])
       .then(([loaded, storyDocument, screenplayVersions]) => {
         if (!active) return;
-        const next = {
-          ...loaded,
-          elements: loaded.elements.length ? loaded.elements : [makeElement('scene_heading'), makeElement('action')],
-        };
+        const draft = readLocalDraft(projectId);
+        const recoveredDraft = draft && draft.saved_at > Date.parse(loaded.updated_at);
+        const next = { ...loaded };
+        if (recoveredDraft) {
+          next.elements = draft.elements;
+          next.title_page = draft.title_page;
+          next.settings = draft.settings;
+          setAnnouncement('Recovered unsaved changes · saving…');
+        } else {
+          if (draft) window.localStorage.removeItem(localDraftKey(projectId));
+          if (!next.elements.length) next.elements = [makeElement('scene_heading'), makeElement('action')];
+          setAnnouncement('Saved');
+        }
         setScript(next);
         setStory(storyDocument);
         setVersions(screenplayVersions);
-        lastSnapshot.current = JSON.stringify([next.elements, next.title_page, next.settings]);
-        setAnnouncement('Saved');
+        lastSnapshot.current = JSON.stringify([loaded.elements, loaded.title_page, loaded.settings]);
       })
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Could not load screenplay.'));
     return () => { active = false; };
@@ -283,6 +408,13 @@ export default function ScreenplayEditorPage({ params }: Props) {
   });
 
   useEffect(() => {
+    window.dispatchEvent(new CustomEvent('scriptforge:focus-mode', { detail: { active: focused } }));
+    return () => {
+      if (focused) window.dispatchEvent(new CustomEvent('scriptforge:focus-mode', { detail: { active: false } }));
+    };
+  }, [focused]);
+
+  useEffect(() => {
     const column = editorColumnRef.current;
     if (!column || typeof ResizeObserver === 'undefined') return;
     const updateZoom = () => setPageZoom(Math.min(1, Math.max(0.4, column.clientWidth / 816)));
@@ -298,6 +430,7 @@ export default function ScreenplayEditorPage({ params }: Props) {
     redoStack.current.push({ elements: current.elements, title_page: current.title_page, settings: current.settings });
     const prior = undoStack.current.pop()!;
     const next = { ...current, ...prior };
+    writeLocalDraft(projectId, next, setError);
     scriptRef.current = next;
     setScript(next);
   }
@@ -307,15 +440,19 @@ export default function ScreenplayEditorPage({ params }: Props) {
     undoStack.current.push({ elements: current.elements, title_page: current.title_page, settings: current.settings });
     const next = redoStack.current.pop()!;
     const restored = { ...current, ...next };
+    writeLocalDraft(projectId, restored, setError);
     scriptRef.current = restored;
     setScript(restored);
   }
   function focusElement(id: string, atEnd = false) {
-    requestAnimationFrame(() => {
-      const target = textareas.current.get(id);
-      target?.focus();
-      if (atEnd && target) target.setSelectionRange(target.value.length, target.value.length);
-    });
+    const target = textareas.current.get(id);
+    if (!target) {
+      pendingFocus.current = { id, atEnd };
+      return;
+    }
+    target.focus();
+    if (atEnd) target.setSelectionRange(target.value.length, target.value.length);
+    pendingFocus.current = null;
   }
   function changeElement(id: string, value: string) {
     if (!script) return;
@@ -331,12 +468,19 @@ export default function ScreenplayEditorPage({ params }: Props) {
       const speaker = lastDialogue >= 0
         ? [...script.elements.slice(0, lastDialogue)].reverse().find((element) => element.type === 'character')
         : undefined;
-      const onlyActionSinceSpeech = lastDialogue >= 0
-        && script.elements.slice(lastDialogue + 1, currentIndex).some((element) => element.type === 'action')
-        && script.elements.slice(lastDialogue + 1, currentIndex).every((element) => element.type === 'action');
+      const afterSpeech = script.elements.slice(lastDialogue + 1, currentIndex);
+      const onlyActionSinceSpeech = lastDialogue >= 0 && (
+        continuationCandidates.current.has(id)
+        || (afterSpeech.some((element) => element.type === 'action')
+          && afterSpeech.every((element) => element.type === 'action'))
+      );
       const name = normalized.replace(/\s*\(CONT'D\)$/i, '');
-      if (speaker && onlyActionSinceSpeech && speaker.text.replace(/\s*\(CONT'D\)$/i, '') === name) {
+      const previousName = speaker?.text.replace(/\s*\(CONT'D\)$/i, '');
+      if (previousName && onlyActionSinceSpeech && previousName === name) {
         normalized = `${name} (CONT'D)`;
+        continuationCandidates.current.delete(id);
+      } else if (previousName && continuationCandidates.current.has(id) && name && !previousName.startsWith(name)) {
+        continuationCandidates.current.delete(id);
       }
     }
     updateScript((current) => ({
@@ -354,11 +498,11 @@ export default function ScreenplayEditorPage({ params }: Props) {
     focusElement(element.id);
   }
   function onEditorKey(event: KeyboardEvent<HTMLTextAreaElement>, index: number, element: ScreenplayElement) {
+    if (!script) return;
     const currentText = event.currentTarget.value;
     const blank = !currentText.trim();
     const targetType = (type: ScreenplayElementType) => {
       event.preventDefault();
-      if (!script) return;
       const following = script.elements[index + 1];
       if (event.key === 'Enter' && following?.type === type && !following.text.trim()) {
         focusElement(following.id);
@@ -396,7 +540,20 @@ export default function ScreenplayEditorPage({ params }: Props) {
         return;
       }
       if (element.type === 'action' && blank) {
-        insertAfter(index, 'character');
+        let lastDialogue = -1;
+        script.elements.forEach((item, elementIndex) => {
+          if (elementIndex < index && item.type === 'dialogue') lastDialogue = elementIndex;
+        });
+        const afterSpeech = lastDialogue >= 0 ? script.elements.slice(lastDialogue + 1, index + 1) : [];
+        if (afterSpeech.length > 0 && afterSpeech.every((item) => item.type === 'action')) {
+          continuationCandidates.current.add(element.id);
+        }
+        updateScript((current) => ({
+          ...current,
+          elements: current.elements.map((item) => item.id === element.id
+            ? { ...item, type: 'character' }
+            : item),
+        }));
         return;
       }
       const next = shortcuts[(shortcuts.indexOf(element.type) + 1) % shortcuts.length];
@@ -444,21 +601,35 @@ export default function ScreenplayEditorPage({ params }: Props) {
       settings: { ...current.settings, include_title_page: include },
     }));
   }
+  function updateSetting(key: keyof Screenplay['settings'], value: boolean | string) {
+    updateScript((current) => ({
+      ...current,
+      settings: { ...current.settings, [key]: value },
+    }));
+  }
   async function loadVersions() {
     setVersions(await api.screenplayVersions(projectId));
   }
   async function restoreVersion(version: ScreenplayVersion) {
     if (!script || !window.confirm(`Restore "${version.label}"? The current screenplay will be preserved as a new version.`)) return;
-    await api.restoreScreenplayVersion(projectId, version.id);
-    const restored = await api.getScreenplay(projectId);
-    setScript(restored);
-    setCompareVersion(null);
-    await loadVersions();
+    try {
+      await api.restoreScreenplayVersion(projectId, version.id);
+      const restored = await api.getScreenplay(projectId);
+      window.localStorage.removeItem(localDraftKey(projectId));
+      scriptRef.current = restored;
+      setScript(restored);
+      lastSnapshot.current = JSON.stringify([restored.elements, restored.title_page, restored.settings]);
+      setCompareVersion(null);
+      await loadVersions();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not restore screenplay version.');
+    }
   }
   async function previewImport() {
     try {
       const result = await api.previewScreenplayImport(projectId, importText);
       setImportPreview(result.elements);
+      setImportTitlePage(result.title_page);
       setError('');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not parse screenplay text.');
@@ -469,27 +640,51 @@ export default function ScreenplayEditorPage({ params }: Props) {
     if (!file) return;
     setImportText(await file.text());
     setImportPreview(null);
+    setImportTitlePage(null);
   }
   async function commitImport() {
     if (!script || !importPreview) return;
-    await api.saveScreenplay(projectId, {
+    const next = {
+      ...script,
       elements: importPreview,
-      title_page: script.title_page,
-      settings: script.settings,
-      source: 'import',
-      label: 'Imported screenplay',
-    });
-    setScript({ ...script, elements: importPreview });
-    setImportPreview(null);
-    setImportText('');
-    await loadVersions();
-    setAnnouncement('Saved');
+      title_page: { ...script.title_page, ...importTitlePage },
+    };
+    try {
+      await api.saveScreenplay(projectId, {
+        elements: next.elements,
+        title_page: next.title_page,
+        settings: next.settings,
+        source: 'import',
+        label: 'Imported screenplay',
+      });
+      window.localStorage.removeItem(localDraftKey(projectId));
+      scriptRef.current = next;
+      setScript(next);
+      lastSnapshot.current = JSON.stringify([next.elements, next.title_page, next.settings]);
+      setImportPreview(null);
+      setImportTitlePage(null);
+      setImportText('');
+      await loadVersions();
+      setAnnouncement('Saved');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not import screenplay.');
+    }
   }
   async function exportFountain() {
     try {
       download(await api.downloadFountain(projectId), `${script?.project_title ?? 'screenplay'}.fountain`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not export Fountain.');
+    }
+  }
+  async function exportPdf() {
+    try {
+      const loadedFaces = await document.fonts.load('12pt "Courier Prime"');
+      if (!loadedFaces.length) throw new Error('Courier Prime could not be loaded for PDF export.');
+      await document.fonts.ready;
+      window.print();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not prepare PDF export.');
     }
   }
   function replaceAll(all: boolean) {
@@ -506,7 +701,10 @@ export default function ScreenplayEditorPage({ params }: Props) {
         if (!matcher.test(element.text)) return element;
         replaced = true;
         matcher.lastIndex = 0;
-        return { ...element, text: element.text.replace(matcher, () => replaceText) };
+        return {
+          ...element,
+          text: normalizedText(element.type, element.text.replace(matcher, () => replaceText)),
+        };
       }),
     }));
   }
@@ -530,20 +728,51 @@ export default function ScreenplayEditorPage({ params }: Props) {
   }
   function requestSelected(action: string) {
     if (!selectedText) return;
+    const target = selectionTarget?.text === selectedText ? selectionTarget : null;
+    const selectedIndex = target
+      ? script?.elements.findIndex((element) => element.id === target.element_id) ?? -1
+      : -1;
+    let sceneContext = '';
+    if (script && selectedIndex >= 0) {
+      const headings = script.elements
+        .map((element, index) => element.type === 'scene_heading' ? index : -1)
+        .filter((index) => index >= 0);
+      const currentScene = headings.findIndex((index) => index <= selectedIndex);
+      const firstScene = currentScene >= 0 ? headings[Math.max(0, currentScene - 1)] : 0;
+      const afterScene = currentScene >= 0 ? headings[currentScene + 2] : headings[0];
+      const lastScene = afterScene ?? script.elements.length;
+      sceneContext = script.elements
+        .slice(firstScene, lastScene)
+        .map((element) => `${typeNames[element.type]}: ${element.text}`)
+        .join('\n')
+        .slice(0, 3500);
+    }
+    if (selectedText.length > 3000) {
+      setError('Select 3,000 characters or fewer for selected-text assistance.');
+      return;
+    }
     window.dispatchEvent(new CustomEvent('scriptforge:assistant-prompt', {
       detail: {
-        message: `${action} for this selected screenplay text. Return up to three clearly separated alternatives as suggestions; do not make changes automatically.\n\nSelected text:\n${selectedText}`,
+        message: `${action} for the selected screenplay text. Return at most three concise alternatives, each starting with "Alternative 1:", "Alternative 2:", or "Alternative 3:". Return only alternatives, without commentary. Keep continuity with the approved Story Bible and surrounding script. Never change the screenplay automatically.\n\nSelected text:\n${selectedText}\n\nSurrounding screenplay scenes:\n${sceneContext || '(not available)'}`,
+        screenplayTarget: target ?? undefined,
       },
     }));
   }
   function suggestionsFor(element: ScreenplayElement) {
     if (element.type === 'scene_heading') {
-      const locationSuggestions = scenes
-        .map((scene) => scene.text)
-        .filter((text) => text && text !== element.text);
-      const prefix = ['INT. ', 'EXT. ', 'INT./EXT. '];
-      const location = element.text.split(' - ')[0];
-      return [...prefix, ...locationSuggestions, ...times.map((time) => `${location} - ${time}`)];
+      const locationPrefix = /^(INT\.\/EXT\.|INT\.|EXT\.)\s*/i;
+      const prefix = locationPrefix.exec(element.text)?.[1] ?? 'INT.';
+      const locations = Array.from(new Set(scenes.map((scene) => scene.text
+        .replace(locationPrefix, '')
+        .split(' - ')[0]
+        .trim()).filter(Boolean)));
+      const location = element.text.replace(locationPrefix, '').split(' - ')[0].trim();
+      const prefixSuggestions = ['INT. ', 'EXT. ', 'INT./EXT. '];
+      const locationSuggestions = locations.map((item) => `${prefix} ${item}`);
+      const timeSuggestions = location
+        ? times.map((time) => `${prefix} ${location} - ${time}`)
+        : times.map((time) => `${prefix} - ${time}`);
+      return Array.from(new Set([...prefixSuggestions, ...locationSuggestions, ...timeSuggestions]));
     }
     if (element.type === 'character') {
       const bibleNames = (story?.approved_versions ?? []).flatMap((version) => {
@@ -556,7 +785,10 @@ export default function ScreenplayEditorPage({ params }: Props) {
     return [];
   }
 
-  const pages = useMemo(() => paginate(script?.elements ?? []), [script?.elements]);
+  const pages = useMemo(
+    () => paginate(script?.elements ?? [], script?.settings.show_contd !== false),
+    [script?.elements, script?.settings.show_contd],
+  );
   const scenes = useMemo(() => script?.elements.filter((element) => element.type === 'scene_heading') ?? [], [script?.elements]);
   const characters = useMemo(() => {
     const lines = new Map<string, number>();
@@ -598,7 +830,7 @@ export default function ScreenplayEditorPage({ params }: Props) {
             <button type="button" onClick={() => { setSplit(!split); if (!story && !split) void api.getStory(projectId).then(setStory); }}>
               {split ? 'Hide Story Bible' : 'Split · Story Bible'}
             </button>
-            <button type="button" onClick={() => window.print()}>Export PDF</button>
+            <button type="button" onClick={() => void exportPdf()}>Print / Save PDF</button>
             <button type="button" onClick={() => void exportFountain()}>Export Fountain</button>
             <button type="button" onClick={() => void persist('manual', versionLabel || 'Manual version')}>Save version</button>
           </div>
@@ -627,7 +859,10 @@ export default function ScreenplayEditorPage({ params }: Props) {
             <ul>{characters.map(([character, count]) => (
               <li key={character}>
                 <button onClick={() => {
-                  const node = script.elements.find((element) => element.type === 'character' && element.text.replace(/\s*\(CONT'D\)$/i, '') === character);
+                  const characterLines = script.elements.filter((element) => element.type === 'character'
+                    && element.text.replace(/\s*\(CONT'D\)$/i, '') === character);
+                  const activeIndex = script.elements.findIndex((element) => element.id === activeElementId);
+                  const node = characterLines.find((element) => script.elements.indexOf(element) > activeIndex) ?? characterLines[0];
                   if (node) { document.getElementById(`element-${node.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); focusElement(node.id); }
                 }}>{character} <small>{count} lines</small></button>
               </li>
@@ -658,6 +893,9 @@ export default function ScreenplayEditorPage({ params }: Props) {
             <button onClick={() => void previewImport()}>Preview import</button>
             {importPreview && <div className={styles.importPreview}>
               <p>{importPreview.length} elements detected. Replacing will first preserve a version.</p>
+              {importTitlePage && Object.entries(importTitlePage).some(([, value]) => value) && (
+                <p>Title page: {importTitlePage.title || script.project_title} · {importTitlePage.author || 'Writer not specified'}</p>
+              )}
               <button onClick={() => void commitImport()}>Commit import</button>
               <button onClick={() => setImportPreview(null)}>Cancel</button>
               <pre>{importPreview.slice(0, 30).map((item) => `${typeNames[item.type]}: ${item.text}`).join('\n')}</pre>
@@ -665,8 +903,8 @@ export default function ScreenplayEditorPage({ params }: Props) {
           </details>
           <details>
             <summary>Selected text assist</summary>
-            <textarea aria-label="Selected text" value={selectedText} onChange={(event) => setSelectedText(event.target.value)} placeholder="Select text in the script to populate this field." />
-            {selectedModeOptions.map((option) => <button key={option} onClick={() => requestSelected(option)} disabled={!selectedText}>{option}</button>)}
+            <textarea aria-label="Selected text" value={selectedText} readOnly placeholder="Select text in the script to populate this field." />
+            {selectedModeOptions.map((option) => <button key={option} onClick={() => requestSelected(option)} disabled={!selectionTarget || selectedText.length > 3000}>{option}</button>)}
           </details>
         </aside>}
         <main className={styles.editorColumn} ref={editorColumnRef}>
@@ -678,7 +916,12 @@ export default function ScreenplayEditorPage({ params }: Props) {
             style={{ '--page-zoom': pageZoom } as CSSProperties & { '--page-zoom': number }}>
             {view === 'edit' ? (
               <>
-                <TitlePage script={script} updateTitle={updateTitle} updateInclude={updateIncludeTitlePage} />
+                <TitlePage
+                  script={script}
+                  updateTitle={updateTitle}
+                  updateInclude={updateIncludeTitlePage}
+                  updateSetting={updateSetting}
+                />
                 <div className={styles.editPage}>
                   {script.elements.map((element, index) => (
                     <div className={`${styles.elementRow} ${styles[element.type]}`} key={element.id}>
@@ -700,8 +943,17 @@ export default function ScreenplayEditorPage({ params }: Props) {
                           onBlur={() => { if (saveTimer.current) clearTimeout(saveTimer.current); void persist(); }}
                           onFocus={() => setActiveElementId(element.id)}
                           onSelect={(event) => {
-                            const selection = event.currentTarget.value.slice(event.currentTarget.selectionStart, event.currentTarget.selectionEnd);
-                            if (selection) setSelectedText(selection);
+                            const { selectionStart, selectionEnd, value } = event.currentTarget;
+                            const selection = value.slice(selectionStart, selectionEnd);
+                            if (selection) {
+                              setSelectedText(selection);
+                              setSelectionTarget({
+                                element_id: element.id,
+                                start: selectionStart,
+                                end: selectionEnd,
+                                text: selection,
+                              });
+                            }
                           }}
                         />
                       )}
@@ -728,9 +980,14 @@ export default function ScreenplayEditorPage({ params }: Props) {
               <>
                 {script.settings.include_title_page !== false && <PreviewTitlePage script={script} />}
                 {pages.map((page, pageIndex) => <article className={styles.printPage} key={pageIndex}>
-                  {pageIndex > 0 && <span className={styles.pageNumber}>{pageIndex + 1}.</span>}
+                  {pageIndex + (script.settings.include_title_page !== false ? 2 : 1) > 1
+                    && <span className={styles.pageNumber}>{pageIndex + (script.settings.include_title_page !== false ? 2 : 1)}.</span>}
                   {script.settings.watermark && <span className={styles.watermark}>{script.settings.watermark}</span>}
-                  {page.map((element) => <PreviewElement key={element.id} element={element} />)}
+                  {page.map((element) => <PreviewElement
+                    key={element.id}
+                    element={element}
+                    showContd={script.settings.show_contd !== false}
+                  />)}
                 </article>)}
               </>
             )}
@@ -755,9 +1012,14 @@ export default function ScreenplayEditorPage({ params }: Props) {
       <div className={styles.printOnly}>
         {script.settings.include_title_page !== false && <PreviewTitlePage script={script} />}
         {pages.map((page, pageIndex) => <article className={styles.printPage} key={pageIndex}>
-          {pageIndex > 0 && <span className={styles.pageNumber}>{pageIndex + 1}.</span>}
+          {pageIndex + (script.settings.include_title_page !== false ? 2 : 1) > 1
+            && <span className={styles.pageNumber}>{pageIndex + (script.settings.include_title_page !== false ? 2 : 1)}.</span>}
           {script.settings.watermark && <span className={styles.watermark}>{script.settings.watermark}</span>}
-          {page.map((element) => <PreviewElement key={element.id} element={element} />)}
+          {page.map((element) => <PreviewElement
+            key={element.id}
+            element={element}
+            showContd={script.settings.show_contd !== false}
+          />)}
         </article>)}
       </div>
     </div>
@@ -768,10 +1030,12 @@ function TitlePage({
   script,
   updateTitle,
   updateInclude,
+  updateSetting,
 }: {
   script: Screenplay;
   updateTitle: (key: keyof Screenplay['title_page'], value: string) => void;
   updateInclude: (include: boolean) => void;
+  updateSetting: (key: keyof Screenplay['settings'], value: boolean | string) => void;
 }) {
   const fields: Array<[keyof Screenplay['title_page'], string]> = [
     ['title', 'Title'], ['credit', 'Written by'], ['author', 'Writer name'], ['draft_date', 'Draft date'],
@@ -783,6 +1047,10 @@ function TitlePage({
     <label>Contact information<input value={script.title_page.contact ?? ''} onChange={(event) => updateTitle('contact', event.target.value)} /></label>
     <label className={styles.checkbox}><input type="checkbox" checked={script.settings.include_title_page !== false}
       onChange={(event) => updateInclude(event.target.checked)} /> Include title page in preview and exports</label>
+    <label className={styles.checkbox}><input type="checkbox" checked={script.settings.show_contd !== false}
+      onChange={(event) => updateSetting('show_contd', event.target.checked)} /> Show (CONT&apos;D) / (MORE)</label>
+    <label>PDF watermark<input value={script.settings.watermark ?? ''}
+      onChange={(event) => updateSetting('watermark', event.target.value)} placeholder="Optional reader name or text" /></label>
   </section>;
 }
 
@@ -794,11 +1062,14 @@ function PreviewTitlePage({ script }: { script: Screenplay }) {
   </article>;
 }
 
-function PreviewElement({ element }: { element: ScreenplayElement }) {
+function PreviewElement({ element, showContd }: { element: ScreenplayElement; showContd: boolean }) {
   const className = `${styles.previewElement} ${styles[element.type]}`;
   if (element.type === 'page_break') return null;
   if (element.type === 'scene_heading') return <p className={className}>{element.text.toUpperCase()}</p>;
-  if (element.type === 'character') return <p className={className}>{element.text.toUpperCase()}</p>;
+  if (element.type === 'character') {
+    const text = showContd ? element.text : element.text.replace(/\s*\(CONT'D\)$/i, '');
+    return <p className={className}>{text.toUpperCase()}</p>;
+  }
   if (element.type === 'transition') return <p className={className}>{element.text.toUpperCase()}</p>;
   if (element.type === 'dialogue') return <p className={className}>{element.text}</p>;
   if (element.type === 'parenthetical') return <p className={className}>{element.text}</p>;
