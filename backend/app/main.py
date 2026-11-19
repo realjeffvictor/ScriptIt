@@ -8,6 +8,7 @@ from app.api.v1.planning import router as planning_router
 from app.api.v1.preproduction import router as preproduction_router
 from app.api.v1.rewrites import router as rewrites_router
 from app.api.v1.screenplay import router as screenplay_router
+from app.api.v1.shooting_script import router as shooting_script_router
 from app.api.v1.structure import router as structure_router
 from app.core.config import settings
 from app.database.base import Base
@@ -77,6 +78,7 @@ app.include_router(feedback_router)
 app.include_router(packaging_router)
 app.include_router(preproduction_router)
 app.include_router(planning_router)
+app.include_router(shooting_script_router)
 
 
 @app.get("/")
