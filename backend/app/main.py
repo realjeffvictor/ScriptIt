@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.feedback import router as feedback_router
 from app.api.v1.packaging import router as packaging_router
 from app.api.v1.phase1 import router as api_router
+from app.api.v1.planning import router as planning_router
 from app.api.v1.preproduction import router as preproduction_router
 from app.api.v1.rewrites import router as rewrites_router
 from app.api.v1.screenplay import router as screenplay_router
@@ -75,6 +76,7 @@ app.include_router(rewrites_router)
 app.include_router(feedback_router)
 app.include_router(packaging_router)
 app.include_router(preproduction_router)
+app.include_router(planning_router)
 
 
 @app.get("/")
