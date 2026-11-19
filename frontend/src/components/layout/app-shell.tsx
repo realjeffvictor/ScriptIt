@@ -19,6 +19,20 @@ const stages = [
   'Storyboard',
 ];
 
+// built: false keeps a stage marked "Coming in a later phase". Set it to true once its page exists.
+const STAGE_ROUTES = [
+  { path: 'story', match: ['/story'], built: true },
+  { path: 'screenplay', match: ['/screenplay'], built: true },
+  { path: 'structure', match: ['/structure'], built: true },
+  { path: 'rewrites', match: ['/rewrites'], built: true },
+  { path: 'feedback', match: ['/feedback'], built: false },
+  { path: 'packaging', match: ['/packaging'], built: false },
+  { path: 'production', match: ['/production', '/planning'], built: true },
+  { path: 'shooting-script', match: ['/shooting-script'], built: true },
+  { path: 'shot-list', match: ['/shot-list'], built: false },
+  { path: 'storyboard', match: ['/storyboard'], built: false },
+];
+
 const modes = [
   'Story Consultant',
   'Character Development Specialist',
@@ -480,47 +494,29 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link href="/dashboard" className={pathname === '/dashboard' ? 'selected' : ''}>Overview</Link>
           <Link href="/projects" className={pathname === '/projects' ? 'selected' : ''}>My projects</Link>
           <span className="nav-heading stage-heading">Development stages</span>
-          {stages.map((stage, index) => (
-            index === 0 ? (
+          {stages.map((stage, index) => {
+            const route = STAGE_ROUTES[index];
+            if (!route.built) {
+              return (
+                <span key={stage} className="stage-disabled" title="Coming in a later phase">
+                  <span className="stage-number">{String(index + 1).padStart(2, '0')}</span>
+                  <span>{stage}<small>Coming in a later phase</small></span>
+                </span>
+              );
+            }
+            const navId = pathname.match(/^\/projects\/(\d+)(?:\/|$)/)?.[1] ?? projectId;
+            const active = route.match.some((part) => pathname.includes(part));
+            return (
               <Link
                 key={stage}
-                href={projectId ? `/projects/${projectId}/story` : '/projects'}
-                className={pathname.includes('/story') ? 'selected stage-link' : 'stage-link'}
+                href={navId ? `/projects/${navId}/${route.path}` : '/projects'}
+                className={active ? 'selected stage-link' : 'stage-link'}
               >
-                <span className="stage-number">01</span>{stage}
-              </Link>
-            ) : index === 1 ? (
-              <Link
-                key={stage}
-                href={projectId ? `/projects/${projectId}/screenplay` : '/projects'}
-                className={pathname.includes('/screenplay') ? 'selected stage-link' : 'stage-link'}
-              >
-                <span className="stage-number">02</span>{stage}
-              </Link>
-            ) : index === 2 ? (
-              <Link
-                key={stage}
-                href={projectId ? `/projects/${projectId}/structure` : '/projects'}
-                className={pathname.includes('/structure') ? 'selected stage-link' : 'stage-link'}
-              >
-                <span className="stage-number">03</span>{stage}
-              </Link>
-            ) : index === 3 ? (
-              <Link
-                key={stage}
-                href={projectId ? `/projects/${projectId}/rewrites` : '/projects'}
-                className={pathname.includes('/rewrites') ? 'selected stage-link' : 'stage-link'}
-              >
-                <span className="stage-number">04</span>{stage}
-              </Link>
-            ) : (
-              <span key={stage} className="stage-disabled" title="Coming in a later phase">
                 <span className="stage-number">{String(index + 1).padStart(2, '0')}</span>
-                <span>{stage}<small>Coming in a later phase</small></span>
-                <span aria-hidden="true">⌑</span>
-              </span>
-            )
-          ))}
+                <span>{stage}</span>
+              </Link>
+            );
+          })}
         </nav>
         <div className="sidebar-account">
           <span className="avatar">{user.name.trim().slice(0, 1).toUpperCase()}</span>
