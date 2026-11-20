@@ -106,7 +106,7 @@ export default function DashboardPage() {
           <p className="project-description">{project.description || project.logline || 'Add a description or logline to introduce this project.'}</p>
         </div>
         <div className="project-card-meta">
-          <span>{project.expected_duration || (project.production_type === 'Television-series' ? 'Episode length not set' : 'Duration not set')}</span>
+          <span>{project.expected_duration || (project.production_type === 'television-series' ? 'Episode length not set' : 'Duration not set')}</span>
           <span>{project.production_scale || 'Scale not set'}</span>
         </div>
         <div className="project-progress">
