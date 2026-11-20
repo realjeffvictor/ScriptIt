@@ -46,7 +46,7 @@ const modes = [
 ];
 
 function isPublicPath(path: string) {
-  return ['/login', '/register', '/forgot-password', '/reset-password'].some(
+  return ['/login', '/register', '/forgot-password', '/reset-password', '/review'].some(
     (route) => path === route || path.startsWith(`${route}/`),
   );
 }
