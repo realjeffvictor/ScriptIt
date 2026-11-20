@@ -1,8 +1,8 @@
 export type ProductionType =
-  | 'Feature-film'
-  | 'Television-series'
-  | 'Short-film'
-  | 'Documentary';
+  | 'feature-film'
+  | 'television-series'
+  | 'short-film'
+  | 'documentary';
 
 export type User = { id: number; name: string; email: string };
 
