@@ -49,7 +49,7 @@ function ShotCard(props: {
     <div style={{ ...box, background: tint }}>
       <div style={row}>
         <b>Shot {shot.scene_ref}-{shot.shot_number}</b>
-        <span>[{shot.status}]{shot.source === 'suggested' ? ' (starter suggestion)' : ''}</span>
+        <span>[{shot.status}]{shot.source === 'suggested' ? ' (starter suggestion)' : shot.source === 'ai' ? ' (AI suggestion)' : ''}</span>
         <button disabled={busy} onClick={() => props.onMove(-1)}>Up</button>
         <button disabled={busy} onClick={() => props.onMove(1)}>Down</button>
       </div>
@@ -177,10 +177,13 @@ export default function ShotListPage() {
               ))}
             </select>
             <button disabled={busy} onClick={() => run(call('/suggest', 'POST', { scene_ref: scene, replace: false }))}>
-              Suggest starter shots
+              Starter shots (rules, no AI)
             </button>
-            <button disabled={busy} onClick={() => run(call('/suggest', 'POST', { scene_ref: scene, replace: true }))}>
-              Redo untouched suggestions
+            <button disabled={busy} onClick={() => run(call('/suggest-ai', 'POST', { scene_ref: scene, replace: false }))}>
+              AI-suggest shots
+            </button>
+            <button disabled={busy} onClick={() => run(call('/suggest-ai', 'POST', { scene_ref: scene, replace: true }))}>
+              Redo untouched suggestions (AI)
             </button>
             <button disabled={busy} onClick={() => run(call('/shots', 'POST', { scene_ref: scene }))}>Add shot</button>
           </div>
