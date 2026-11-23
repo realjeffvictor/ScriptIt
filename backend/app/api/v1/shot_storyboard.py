@@ -23,6 +23,7 @@ from app.services.image_gen import (
     image_status,
     save_image,
 )
+from app.services.ai_shots import AIShotError, suggest_shots_with_ai
 from app.services.shot_suggestions import suggest_shots
 
 router = APIRouter(tags=["shot-list-and-storyboard"])
@@ -387,7 +388,7 @@ def suggest_scene_shots(project_id: int, body: ShotSuggestInput, db: DbDep, user
         raise HTTPException(status_code=409, detail="This scene already has shots. Replace only removes untouched suggestions; your own and approved shots stay.")
     if body.replace:
         for shot in existing:
-            if shot.source == "suggested" and shot.status == "proposed":
+            if shot.source in ("suggested", "ai") and shot.status == "proposed":
                 _delete_shot(db, shot)
         db.flush()
     proposals = suggest_shots(scene["heading"], _scene_body(elements, scene["index"]))
@@ -614,3 +615,55 @@ def get_image_file(project_id: int, image_id: int, db: DbDep, user: CurrentUserD
     extension = image.filename.rsplit(".", 1)[-1]
     return FileResponse(path, media_type=MEDIA_TYPES.get(extension, "application/octet-stream"),
                         headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.post(SL + "/suggest-ai")
+def suggest_scene_shots_ai(project_id: int, body: ShotSuggestInput, db: DbDep, user: CurrentUserDep):
+    project = _owned_project(db, project_id, user)
+    scenes, elements, _label, _locked = _script_scenes(db, project_id)
+    scene = next((s for s in scenes if s["ref"] == body.scene_ref), None)
+    if scene is None:
+        raise HTTPException(status_code=422, detail="That scene is not in the script.")
+    existing = db.query(Shot).filter(Shot.project_id == project_id, Shot.scene_ref == body.scene_ref).all()
+    if existing and not body.replace:
+        raise HTTPException(status_code=409, detail="This scene already has shots. Redo replaces only untouched suggestions; your own and approved shots stay.")
+    position = scenes.index(scene)
+    previous_heading = scenes[position - 1]["heading"] if position > 0 else ""
+    next_heading = scenes[position + 1]["heading"] if position + 1 < len(scenes) else ""
+    try:
+        proposals = suggest_shots_with_ai(
+            {
+                "title": str(project.title or ""),
+                "genre": str(getattr(project, "genre", "") or ""),
+                "setting": str(getattr(project, "setting", "") or ""),
+                "period": str(getattr(project, "historical_period", "") or getattr(project, "time_period", "") or ""),
+                "logline": str(getattr(project, "logline", "") or ""),
+            },
+            scene["heading"],
+            _scene_body(elements, scene["index"]),
+            previous_heading,
+            next_heading,
+        )
+    except AIShotError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    if body.replace:  # only after the AI call succeeded, so a failure never removes anything
+        for shot in existing:
+            if shot.source in ("suggested", "ai") and shot.status == "proposed":
+                _delete_shot(db, shot)
+        db.flush()
+    number = _next_number(db, project_id, body.scene_ref)
+    for item in proposals:
+        db.add(
+            Shot(
+                project_id=project_id,
+                scene_ref=body.scene_ref,
+                scene_heading=scene["heading"][:300],
+                shot_number=number,
+                status="proposed",
+                source="ai",
+                **item,
+            )
+        )
+        number += 1
+    db.commit()
+    return _shot_payload(db, project_id)
