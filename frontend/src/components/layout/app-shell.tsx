@@ -27,7 +27,7 @@ const STAGE_ROUTES = [
   { path: 'rewrites', match: ['/rewrites'], built: true },
   { path: 'feedback', match: ['/feedback'], built: true },
   { path: 'packaging', match: ['/packaging'], built: true },
-  { path: 'production', match: ['/production', '/planning'], built: true },
+  { path: 'production', match: ['/production', '/planning', '/package'], built: true },
   { path: 'shooting-script', match: ['/shooting-script'], built: true },
   { path: 'shot-list', match: ['/shot-list'], built: true },
   { path: 'storyboard', match: ['/storyboard'], built: true },
