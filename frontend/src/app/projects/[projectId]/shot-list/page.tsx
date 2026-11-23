@@ -56,7 +56,7 @@ function ShotCard(props: {
       <div style={row}>
         <label style={label}>Shot size
           <select style={wide} value={d.shot_size} onChange={(e) => set('shot_size', e.target.value)}>
-            {[...new Set([d.shot_size, ...SIZES])].map((s) => <option key={s}>{s}</option>)}
+            {[d.shot_size, ...SIZES.filter((s) => s !== d.shot_size)].map((s) => <option key={s}>{s}</option>)}
           </select>
         </label>
         <label style={label}>Camera angle
