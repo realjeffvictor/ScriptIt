@@ -29,8 +29,8 @@ const STAGE_ROUTES = [
   { path: 'packaging', match: ['/packaging'], built: true },
   { path: 'production', match: ['/production', '/planning'], built: true },
   { path: 'shooting-script', match: ['/shooting-script'], built: true },
-  { path: 'shot-list', match: ['/shot-list'], built: false },
-  { path: 'storyboard', match: ['/storyboard'], built: false },
+  { path: 'shot-list', match: ['/shot-list'], built: true },
+  { path: 'storyboard', match: ['/storyboard'], built: true },
 ];
 
 const modes = [
