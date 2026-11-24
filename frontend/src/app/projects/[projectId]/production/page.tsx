@@ -144,6 +144,7 @@ export default function PreProductionPage() {
         <Link href={`/projects/${id}/planning`}>Budget, schedule and call sheets</Link>
         <Link href={`/projects/${id}/planning/reports`}>Day reports</Link>
         <Link href={`/projects/${id}/shooting-script`}>Shooting script</Link>
+        <Link href={`/projects/${id}/package`}>Final production package</Link>
       </div>
       {error && <p role="alert" style={{ color: 'crimson' }}>{error}</p>}
       {message && <p>{message}</p>}
