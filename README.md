@@ -1,4 +1,3 @@
-
 # ScriptIt
 
 **From Story Ideas to Production-Ready Screenplays.**
