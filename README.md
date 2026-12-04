@@ -51,19 +51,19 @@ AI-assisted analysis is designed to review an entire screenplay and identify:
 
 Rather than automatically rewriting everything, ScriptIt can provide targeted feedback that writers decide whether to apply.
 
-### 3. AI-powered pre-production
+### 3. AI-Powered Pre-Production and Localization
 
-The AI workflow extends beyond screenplay drafting into production preparation.
+ScriptIt extends AI assistance beyond writing into production preparation and multilingual storytelling.
 
-Planned and developing capabilities include:
+- **Shooting script generation:** Transform screenplay content into production-oriented scripts.
+- **Cast breakdown:** Identify characters, roles, descriptions, and casting information.
+- **Script breakdown:** Extract scenes, locations, props, costumes, and production requirements.
+- **Storyboard generation:** Translate scenes into visual storyboard concepts and frames.
+- **Visual references:** Generate AI storyboard images or upload custom images.
+- **AI-powered screenplay translation:** Allow writers to develop their scripts in English and translate them into African languages and local dialects of their choice, helping creators produce stories for audiences in languages they may not personally write fluently.
+- **Production preparation:** Generate structured documents and creative materials to support pre-production.
 
-- Shooting script generation.
-- Character and cast breakdowns.
-- Scene-by-scene script analysis.
-- Extraction of locations, props, costumes and production requirements.
-- Storyboard generation from screenplay scenes.
-- Visual reference generation and user-uploaded storyboard images.
-- Structured production documents derived from screenplay content.
+The goal is to make storytelling and production workflows more accessible while preserving the writer's creative intent and enabling stories to reach audiences across linguistic boundaries.
 
 ### 4. Human-in-the-loop creative AI
 
