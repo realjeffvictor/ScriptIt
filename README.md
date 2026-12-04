@@ -189,7 +189,7 @@ The architecture separates the frontend, backend application logic, persistence 
 | Shooting Scripts | Production-oriented screenplay generation | Planned |
 | Cast Breakdown | Character and casting information extraction | Planned |
 | Script Breakdown | Scenes, locations, props and production requirements | Planned |
-| African Language Translation | Hausa, Yoruba, Igbo and Nigerian Pidgin | Planned |
+| African Language Translation | Hausa, Yoruba, Igbo, Twi, Zulu, Swahili and Nigerian Pidgin | Planned |
 
 ---
 
